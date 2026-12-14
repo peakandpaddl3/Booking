@@ -2,7 +2,7 @@ const CONFIG = {
   facilityName: "Peak and Paddle",
   address: "Sitio Bali-Bali, Brgy. Poblacion, Compostela, Cebu",
   hourlyRate: 300,
-  openHour: 7,
+  openHour: 5,
   closeHour: 23,
   courts: ["Court 1", "Court 2"],
   supabaseUrl: "https://fkvtxsyozilpuheexjio.supabase.co",
