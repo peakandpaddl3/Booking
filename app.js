@@ -12,7 +12,7 @@ const CONFIG = {
   gcashQrImage: "gcash-qr.png"
 };
 
-let selectedCourt = "";
+let selectedCourts = [];
 let dateOffset = 0;
 let selectedDateStr = "";
 let selectedSlots = [];
@@ -28,15 +28,16 @@ function init() {
   document.getElementById("ui-name").textContent = CONFIG.facilityName;
   document.getElementById("ui-address").textContent = CONFIG.address;
   document.getElementById("ui-hours").textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
-  document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr`;
+  document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
   renderCourts();
+  if (typeof applyBannerSettings === "function") applyBannerSettings();
 }
 
 function renderCourts() {
   const box = document.getElementById("court-list");
   box.innerHTML = "";
   CONFIG.courts.forEach(c => {
-    const active = c === selectedCourt;
+    const active = selectedCourts.includes(c);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = active
@@ -44,13 +45,25 @@ function renderCourts() {
       : "py-3 px-5 rounded-full font-semibold text-sm bg-white text-[#18231c] shadow-sm hover:bg-gray-50 transition";
     btn.textContent = c;
     btn.onclick = () => {
-      selectedCourt = c;
-      selectedDateStr = "";
+      if (active) {
+        selectedCourts = selectedCourts.filter(item => item !== c);
+      } else {
+        selectedCourts.push(c);
+      }
       selectedSlots = [];
       renderCourts();
-      renderDates();
-      document.getElementById("step-2").style.display = "block";
-      document.getElementById("step-3").style.display = "none";
+
+      if (selectedCourts.length > 0) {
+        renderDates();
+        document.getElementById("step-2").style.display = "block";
+        if (selectedDateStr) {
+          loadBookedSlots();
+          document.getElementById("step-3").style.display = "block";
+        }
+      } else {
+        document.getElementById("step-2").style.display = "none";
+        document.getElementById("step-3").style.display = "none";
+      }
       updateTotal();
     };
     box.appendChild(btn);
@@ -83,10 +96,13 @@ function renderDates() {
     box.appendChild(card);
   }
 }
+
 async function loadBookedSlots() {
   bookedSlots = [];
+  if (!selectedCourts.length || !selectedDateStr) return renderSlots();
   try {
-    const url = `${CONFIG.supabaseUrl}/rest/v1/bookings?select=time_slot&court_name=eq.${encodeURIComponent(selectedCourt)}&booking_date=eq.${selectedDateStr}`;
+    const courtFilter = `(${selectedCourts.map(c => `"${c}"`).join(",")})`;
+    const url = `${CONFIG.supabaseUrl}/rest/v1/bookings?select=time_slot&court_name=in.${encodeURIComponent(courtFilter)}&booking_date=eq.${selectedDateStr}`;
     const res = await fetch(url, {
       headers: {
         apikey: CONFIG.supabaseAnonKey,
@@ -133,15 +149,19 @@ function renderSlots() {
 }
 
 function updateTotal() {
-  const count = selectedSlots.length;
-  const total = count * CONFIG.hourlyRate;
-  document.getElementById("ui-hours-count").textContent = `${count} ${count === 1 ? "hour" : "hours"} selected`;
+  const courtCount = selectedCourts.length;
+  const slotCount = selectedSlots.length;
+  const totalCourtHours = courtCount * slotCount;
+  const total = totalCourtHours * CONFIG.hourlyRate;
+
+  document.getElementById("ui-hours-count").textContent =
+    `${slotCount} ${slotCount === 1 ? "hr" : "hrs"} × ${courtCount} ${courtCount === 1 ? "court" : "courts"}`;
   document.getElementById("ui-total").textContent = `₱${total.toLocaleString()}`;
 
   const step4 = document.getElementById("step-4");
   const reviewBtn = document.getElementById("review-btn");
-  if (step4) step4.style.display = count > 0 ? "block" : "none";
-  if (reviewBtn) reviewBtn.style.display = count > 0 ? "block" : "none";
+  if (step4) step4.style.display = totalCourtHours > 0 ? "block" : "none";
+  if (reviewBtn) reviewBtn.style.display = totalCourtHours > 0 ? "block" : "none";
 }
 
 document.getElementById("prev-days").onclick = () => { if (dateOffset > 0) { dateOffset--; renderDates(); } };
@@ -150,15 +170,17 @@ document.getElementById("next-days").onclick = () => { dateOffset++; renderDates
 document.getElementById("review-btn").onclick = () => {
   const name = document.getElementById("full-name").value.trim();
   const contact = document.getElementById("contact-no").value.trim();
-  if (!selectedSlots.length) return alert("Please select at least one time slot.");
+  if (!selectedCourts.length || !selectedSlots.length) return alert("Please select at least one court and time slot.");
   if (!name || !contact) return alert("Please enter your Full Name and Contact Number.");
 
-  const total = selectedSlots.length * CONFIG.hourlyRate;
+  const total = selectedCourts.length * selectedSlots.length * CONFIG.hourlyRate;
+  const courtsLabel = [...selectedCourts].sort().join(" & ");
+
   document.getElementById("modal-title").textContent = "Review & Pay via GCash";
   document.getElementById("modal-body").innerHTML = `
     <div style="font-size:0.88rem; margin-bottom:14px;">
       <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;">
-        <span style="color:#6b7280;">Court & Date</span><strong>${selectedCourt} &bull; ${selectedDateStr}</strong>
+        <span style="color:#6b7280;">Court(s) & Date</span><strong>${courtsLabel} &bull; ${selectedDateStr}</strong>
       </div>
       <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;">
         <span style="color:#6b7280;">Time</span><strong style="text-align:right;">${selectedSlots.join("<br>")}</strong>
@@ -176,7 +198,7 @@ document.getElementById("review-btn").onclick = () => {
     </div>
 
     <div>
-      <label style="display:block; font-size:0.78rem; font-weight:600; color:#374151; margin-bottom:4px;">GCash Reference No. (*)</label>
+      <label style="display:block; font-size:0.78rem; font-weight:600; color:#374151; margin-bottom:4px;">GCash Reference No. *</label>
       <input id="modal-gcash-ref" type="text" placeholder="Enter 13-digit GCash Ref No." style="width:100%; padding:9px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:0.88rem;" />
     </div>`;
   document.getElementById("modal-actions").classList.remove("hidden");
@@ -201,10 +223,22 @@ document.getElementById("confirm-btn").onclick = async () => {
   const baseNotes = document.getElementById("notes").value.trim();
   const notes = [`GCash Ref: ${gcashRef}`, baseNotes].filter(Boolean).join(" | ");
 
-  const rows = selectedSlots.map(slot => ({
-    court_name: selectedCourt, booking_date: selectedDateStr, time_slot: slot,
-    full_name: name, contact_no: contact, email, notes, total_amount: CONFIG.hourlyRate, status: "pending"
-  }));
+  const rows = [];
+  selectedCourts.forEach(court => {
+    selectedSlots.forEach(slot => {
+      rows.push({
+        court_name: court,
+        booking_date: selectedDateStr,
+        time_slot: slot,
+        full_name: name,
+        contact_no: contact,
+        email,
+        notes,
+        total_amount: CONFIG.hourlyRate,
+        status: "pending"
+      });
+    });
+  });
 
   const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/bookings`, {
     method: "POST",
@@ -227,7 +261,7 @@ document.getElementById("confirm-btn").onclick = async () => {
   }
 
   document.getElementById("modal-title").textContent = "Booking Confirmed!";
-  document.getElementById("modal-body").innerHTML = `<p class="text-sm text-gray-600 mb-4">Thank you, <strong>${name}</strong>! Your slot at <strong>${CONFIG.facilityName}</strong> is reserved.</p><button onclick="location.reload()" class="w-full py-3 rounded-full bg-[#18231c] text-white font-bold">Done</button>`;
+  document.getElementById("modal-body").innerHTML = `<p class="text-sm text-gray-600 mb-4">Thank you, <strong>${name}</strong>! Your reservation at <strong>${CONFIG.facilityName}</strong> is confirmed.</p><button onclick="location.reload()" class="w-full py-3 rounded-full bg-[#18231c] text-white font-bold">Done</button>`;
   document.getElementById("modal-actions").classList.add("hidden");
 };
 
