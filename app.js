@@ -231,4 +231,18 @@ document.getElementById("confirm-btn").onclick = async () => {
   document.getElementById("modal-actions").classList.add("hidden");
 };
 
+async function applyBannerSettings() {
+  try {
+    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
+      headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${CONFIG.supabaseAnonKey}` }
+    });
+    const data = await res.json();
+    const header = document.getElementById("main-header");
+    if (data && data[0] && header) {
+      header.style.backgroundSize = `${data[0].banner_zoom}% auto`;
+      header.style.backgroundPosition = `${data[0].banner_x}% ${data[0].banner_y}%`;
+      header.style.height = `${data[0].banner_height}px`;
+    }
+  } catch (e) {}
+}
 init();
