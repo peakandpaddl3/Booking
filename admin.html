@@ -36,7 +36,31 @@
   </div>
 
   <div id="admin-screen" class="wrap hidden">
-    <div class="card header">
+        <div class="card">
+      <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Banner & Logo Framing</h2>
+      <div id="banner-preview" style="height: 280px; border-radius: 16px; background-image: url('banner.png'); background-size: 100% auto; background-repeat: no-repeat; background-color: #2b2b2b; background-position: 50% 42%; margin-bottom: 16px; border: 1px solid #d1d5db;"></div>
+      
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px;">
+        <div>
+          <label style="font-size: 0.8rem; font-weight: 600;">Zoom / Size (<span id="val-zoom">100</span>%)</label>
+          <input type="range" id="range-zoom" min="40" max="200" value="100" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="font-size: 0.8rem; font-weight: 600;">Left / Right (<span id="val-x">50</span>%)</label>
+          <input type="range" id="range-x" min="0" max="100" value="50" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="font-size: 0.8rem; font-weight: 600;">Up / Down (<span id="val-y">42</span>%)</label>
+          <input type="range" id="range-y" min="0" max="100" value="42" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="font-size: 0.8rem; font-weight: 600;">Banner Height (<span id="val-h">280</span>px)</label>
+          <input type="range" id="range-h" min="180" max="420" value="280" style="width: 100%;" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-dark" id="save-banner-btn">Save Banner Layout</button>
+    </div>
+     <div class="card header">
       <div>
         <h1>Peak & Paddle — Admin</h1>
         <p style="font-size: 0.85rem; opacity: 0.8;">Manage reservations, GCash payments & court blocks</p>
@@ -159,6 +183,60 @@
       document.getElementById("filter-court").value = "ALL";
       loadBookings();
     };
+
+        async function loadBannerSettings() {
+      const res = await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, { headers });
+      const data = await res.json();
+      if (data && data[0]) {
+        const s = data[0];
+        document.getElementById("range-zoom").value = s.banner_zoom;
+        document.getElementById("range-x").value = s.banner_x;
+        document.getElementById("range-y").value = s.banner_y;
+        document.getElementById("range-h").value = s.banner_height;
+        updateBannerPreview();
+      }
+    }
+
+    function updateBannerPreview() {
+      const z = document.getElementById("range-zoom").value;
+      const x = document.getElementById("range-x").value;
+      const y = document.getElementById("range-y").value;
+      const h = document.getElementById("range-h").value;
+
+      document.getElementById("val-zoom").textContent = z;
+      document.getElementById("val-x").textContent = x;
+      document.getElementById("val-y").textContent = y;
+      document.getElementById("val-h").textContent = h;
+
+      const prev = document.getElementById("banner-preview");
+      prev.style.backgroundSize = `${z}% auto`;
+      prev.style.backgroundPosition = `${x}% ${y}%`;
+      prev.style.height = `${h}px`;
+    }
+
+    ["range-zoom", "range-x", "range-y", "range-h"].forEach(id => {
+      document.getElementById(id).oninput = updateBannerPreview;
+    });
+
+    document.getElementById("save-banner-btn").onclick = async () => {
+      const btn = document.getElementById("save-banner-btn");
+      btn.textContent = "Saving...";
+      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          banner_zoom: Number(document.getElementById("range-zoom").value),
+          banner_x: Number(document.getElementById("range-x").value),
+          banner_y: Number(document.getElementById("range-y").value),
+          banner_height: Number(document.getElementById("range-h").value)
+        })
+      });
+      btn.textContent = "Saved!";
+      setTimeout(() => (btn.textContent = "Save Banner Layout"), 1500);
+    };
+
+    loadBannerSettings();
+
   </script>
 </body>
 </html>
