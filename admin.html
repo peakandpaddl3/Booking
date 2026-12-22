@@ -84,6 +84,12 @@
           <p style="font-size: 0.75rem; color: #6b7280; margin-top: 4px;">Select an image from your phone or PC to replace the QR code.</p>
         </div>
       </div>
+                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h2 style="font-size: 1.1rem; font-weight: 800;">Promo & Bundled Rates</h2>
+        <button type="button" class="btn btn-gray" id="add-promo-btn" style="font-size: 0.78rem; padding: 6px 12px;">+ Add Bundle</button>
+      </div>
+      <div id="promo-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;"></div>
       <button type="button" class="btn btn-dark" id="save-banner-btn">Save Banner Layout</button>
     </div>
      <div class="card header">
@@ -227,10 +233,14 @@
         if (s.gcash_number) document.getElementById("set-gcash-num").value = s.gcash_number;
         if (s.gcash_name) document.getElementById("set-gcash-name").value = s.gcash_name;
         if (s.gcash_qr_data) {
-          currentQrData = s.gcash_qr_data;
-          document.getElementById("qr-preview").src = currentQrData;
-        }
-      }
+       currentQrData = s.gcash_qr_data;
+       document.getElementById("qr-preview").src = currentQrData;
+     }
+     promoBundles = Array.isArray(s.promo_bundles) ? s.promo_bundles : [];
+     renderPromoEditor();
+   }
+ }
+
     }
 
     // Automatically resize & compress uploaded QR image so it saves fast
@@ -274,7 +284,13 @@
           hourly_rate: Number(document.getElementById("set-rate").value),
           gcash_number: document.getElementById("set-gcash-num").value.trim(),
           gcash_name: document.getElementById("set-gcash-name").value.trim(),
-          gcash_qr_data: currentQrData
+          gcash_qr_data: currentQrData,
+       promo_bundles: promoBundles
+     })
+   });
+   btn.textContent = "Saved!";
+   setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
+ };
         })
       });
       btn.textContent = "Saved!";
@@ -318,7 +334,35 @@
       btn.textContent = "Saved!";
       setTimeout(() => (btn.textContent = "Save Banner Layout"), 1500);
     };
+    let promoBundles = [];
 
+    function renderPromoEditor() {
+      const box = document.getElementById("promo-list");
+      box.innerHTML = "";
+      if (!promoBundles.length) {
+        box.innerHTML = `<p style="font-size: 0.82rem; color: #6b7280;">No promo bundles active. Regular hourly rate applies.</p>`;
+        return;
+      }
+      promoBundles.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #f9fafb; padding: 10px; border-radius: 10px; border: 1px solid #e5e7eb;";
+        row.innerHTML = `
+          <input type="text" value="${p.name}" placeholder="Promo Name" onchange="promoBundles[${idx}].name = this.value" style="flex: 2; min-width: 140px;" />
+          <input type="number" value="${p.hours}" min="2" placeholder="Hours" onchange="promoBundles[${idx}].hours = Number(this.value)" style="width: 75px;" title="Court-hours required" />
+          <input type="number" value="${p.price}" min="1" placeholder="Bundle ₱" onchange="promoBundles[${idx}].price = Number(this.value)" style="width: 95px;" title="Total bundle price" />
+          <label style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; margin: 0; cursor: pointer;">
+            <input type="checkbox" ${p.active ? "checked" : ""} onchange="promoBundles[${idx}].active = this.checked" style="width: auto;" /> Active
+          </label>
+          <button type="button" class="btn btn-red" style="padding: 6px 10px; font-size: 0.75rem;" onclick="promoBundles.splice(${idx}, 1); renderPromoEditor();">Remove</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("add-promo-btn").onclick = () => {
+      promoBundles.push({ name: "2-Hr Barkada Promo", hours: 2, price: 500, active: true });
+      renderPromoEditor();
+    };
     loadBannerSettings();
 
   </script>
