@@ -58,6 +58,32 @@
           <input type="range" id="range-h" min="180" max="420" value="280" style="width: 100%;" />
         </div>
       </div>
+                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+      <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Rates & GCash Payment Settings</h2>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Hourly Rate (₱)</label>
+          <input type="number" id="set-rate" value="300" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">GCash Mobile Number</label>
+          <input type="text" id="set-gcash-num" value="0917 123 4567" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">GCash Account Name</label>
+          <input type="text" id="set-gcash-name" value="Peak and Paddle" style="width: 100%;" />
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 12px; border: 1px solid #e5e7eb;">
+        <img id="qr-preview" src="gcash-qr.png" alt="QR Preview" style="width: 84px; height: 84px; object-fit: contain; background: #fff; border-radius: 8px; border: 1px solid #d1d5db; padding: 4px;" />
+        <div>
+          <label style="display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 6px;">Upload New GCash QR Code</label>
+          <input type="file" id="qr-file-input" accept="image/*" style="font-size: 0.82rem; border: none; padding: 0; background: transparent;" />
+          <p style="font-size: 0.75rem; color: #6b7280; margin-top: 4px;">Select an image from your phone or PC to replace the QR code.</p>
+        </div>
+      </div>
       <button type="button" class="btn btn-dark" id="save-banner-btn">Save Banner Layout</button>
     </div>
      <div class="card header">
@@ -184,7 +210,9 @@
       loadBookings();
     };
 
-        async function loadBannerSettings() {
+            let currentQrData = "gcash-qr.png";
+
+    async function loadBannerSettings() {
       const res = await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, { headers });
       const data = await res.json();
       if (data && data[0]) {
@@ -194,8 +222,64 @@
         document.getElementById("range-y").value = s.banner_y;
         document.getElementById("range-h").value = s.banner_height;
         updateBannerPreview();
+
+        if (s.hourly_rate) document.getElementById("set-rate").value = s.hourly_rate;
+        if (s.gcash_number) document.getElementById("set-gcash-num").value = s.gcash_number;
+        if (s.gcash_name) document.getElementById("set-gcash-name").value = s.gcash_name;
+        if (s.gcash_qr_data) {
+          currentQrData = s.gcash_qr_data;
+          document.getElementById("qr-preview").src = currentQrData;
+        }
       }
     }
+
+    // Automatically resize & compress uploaded QR image so it saves fast
+    document.getElementById("qr-file-input").onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 350;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          currentQrData = canvas.toDataURL("image/jpeg", 0.85);
+          document.getElementById("qr-preview").src = currentQrData;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    document.getElementById("save-banner-btn").onclick = async () => {
+      const btn = document.getElementById("save-banner-btn");
+      btn.textContent = "Saving...";
+      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          banner_zoom: Number(document.getElementById("range-zoom").value),
+          banner_x: Number(document.getElementById("range-x").value),
+          banner_y: Number(document.getElementById("range-y").value),
+          banner_height: Number(document.getElementById("range-h").value),
+          hourly_rate: Number(document.getElementById("set-rate").value),
+          gcash_number: document.getElementById("set-gcash-num").value.trim(),
+          gcash_name: document.getElementById("set-gcash-name").value.trim(),
+          gcash_qr_data: currentQrData
+        })
+      });
+      btn.textContent = "Saved!";
+      setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
+    };
 
     function updateBannerPreview() {
       const z = document.getElementById("range-zoom").value;
