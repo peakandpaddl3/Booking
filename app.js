@@ -271,11 +271,22 @@ async function applyBannerSettings() {
       headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${CONFIG.supabaseAnonKey}` }
     });
     const data = await res.json();
-    const header = document.getElementById("main-header");
-    if (data && data[0] && header) {
-      header.style.backgroundSize = `${data[0].banner_zoom}% auto`;
-      header.style.backgroundPosition = `${data[0].banner_x}% ${data[0].banner_y}%`;
-      header.style.height = `${data[0].banner_height}px`;
+    if (data && data[0]) {
+      const s = data[0];
+      const header = document.getElementById("main-header");
+      if (header) {
+        header.style.backgroundSize = `${s.banner_zoom}% auto`;
+        header.style.backgroundPosition = `${s.banner_x}% ${s.banner_y}%`;
+        header.style.height = `${s.banner_height}px`;
+      }
+      if (s.hourly_rate) {
+        CONFIG.hourlyRate = Number(s.hourly_rate);
+        document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
+        updateTotal();
+      }
+      if (s.gcash_number) CONFIG.gcashNumber = s.gcash_number;
+      if (s.gcash_name) CONFIG.gcashName = s.gcash_name;
+      if (s.gcash_qr_data) CONFIG.gcashQrImage = s.gcash_qr_data;
     }
   } catch (e) {}
 }
