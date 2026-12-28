@@ -36,7 +36,15 @@
   </div>
 
   <div id="admin-screen" class="wrap hidden">
-        <div class="card">
+    <div class="card header">
+      <div>
+        <h1>Peak & Paddle — Admin</h1>
+        <p style="font-size: 0.85rem; opacity: 0.8;">Manage reservations, rates, GCash QR & promos</p>
+      </div>
+      <a href="index.html" class="btn btn-gray" style="text-decoration: none;">View Booking Page &rarr;</a>
+    </div>
+
+    <div class="card">
       <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Banner & Logo Framing</h2>
       <div id="banner-preview" style="height: 280px; border-radius: 16px; background-image: url('banner.png'); background-size: 100% auto; background-repeat: no-repeat; background-color: #2b2b2b; background-position: 50% 42%; margin-bottom: 16px; border: 1px solid #d1d5db;"></div>
       
@@ -58,12 +66,13 @@
           <input type="range" id="range-h" min="180" max="420" value="280" style="width: 100%;" />
         </div>
       </div>
-                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
       <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Rates & GCash Payment Settings</h2>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px;">
         <div>
-          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Hourly Rate (₱)</label>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Base Hourly Rate (₱)</label>
           <input type="number" id="set-rate" value="300" style="width: 100%;" />
         </div>
         <div>
@@ -76,6 +85,17 @@
         </div>
       </div>
 
+      <div style="margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 12px; border: 1px solid #e5e7eb;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <div>
+            <span style="font-size: 0.85rem; font-weight: 700;">Time-of-Day Rates (Optional)</span>
+            <p style="font-size: 0.75rem; color: #6b7280;">Override the base rate for afternoon or night hours (24-hr format, e.g., 17 = 5 PM).</p>
+          </div>
+          <button type="button" class="btn btn-gray" id="add-rate-btn" style="font-size: 0.78rem; padding: 6px 12px;">+ Add Time Rate</button>
+        </div>
+        <div id="time-rates-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      </div>
+
       <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 12px; border: 1px solid #e5e7eb;">
         <img id="qr-preview" src="gcash-qr.png" alt="QR Preview" style="width: 84px; height: 84px; object-fit: contain; background: #fff; border-radius: 8px; border: 1px solid #d1d5db; padding: 4px;" />
         <div>
@@ -84,20 +104,15 @@
           <p style="font-size: 0.75rem; color: #6b7280; margin-top: 4px;">Select an image from your phone or PC to replace the QR code.</p>
         </div>
       </div>
-                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
         <h2 style="font-size: 1.1rem; font-weight: 800;">Promo & Bundled Rates</h2>
         <button type="button" class="btn btn-gray" id="add-promo-btn" style="font-size: 0.78rem; padding: 6px 12px;">+ Add Bundle</button>
       </div>
       <div id="promo-list" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;"></div>
-      <button type="button" class="btn btn-dark" id="save-banner-btn">Save Banner Layout</button>
-    </div>
-     <div class="card header">
-      <div>
-        <h1>Peak & Paddle — Admin</h1>
-        <p style="font-size: 0.85rem; opacity: 0.8;">Manage reservations, GCash payments & court blocks</p>
-      </div>
-      <a href="index.html" class="btn btn-gray" style="text-decoration: none;">View Booking Page &rarr;</a>
+
+      <button type="button" class="btn btn-dark" id="save-banner-btn">Save All Site Settings</button>
     </div>
 
     <div class="card">
@@ -116,8 +131,7 @@
   </div>
   <script>
     const ADMIN_CONFIG = {
-      // Change your secret Admin PIN here anytime!
-      adminPin: "4321",
+      adminPin: "1234",
       supabaseUrl: "https://fkvtxsyozilpuheexjio.supabase.co",
       supabaseAnonKey: "sb_publishable_ccBH2mBZycjN6RVicoy_7A_eu_Rs0ZI"
     };
@@ -130,6 +144,7 @@
 
     let currentQrData = "gcash-qr.png";
     let promoBundles = [];
+    let timeRates = [];
 
     document.getElementById("login-btn").onclick = () => {
       const entered = document.getElementById("pin-input").value.trim();
@@ -146,6 +161,39 @@
     document.getElementById("pin-input").addEventListener("keypress", e => {
       if (e.key === "Enter") document.getElementById("login-btn").click();
     });
+
+    function renderTimeRatesEditor() {
+      const box = document.getElementById("time-rates-list");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!timeRates.length) {
+        box.innerHTML = `<p style="font-size: 0.8rem; color: #6b7280;">No custom time tiers set. Base hourly rate applies all day.</p>`;
+        return;
+      }
+      timeRates.forEach((r, idx) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #fff; padding: 8px 10px; border-radius: 8px; border: 1px solid #e5e7eb;";
+        row.innerHTML = `
+          <input type="text" value="${r.label}" placeholder="Label (e.g. Night Rate)" onchange="timeRates[${idx}].label = this.value" style="flex: 2; min-width: 130px;" />
+          <label style="font-size: 0.78rem; margin: 0;">Start Hr:
+            <input type="number" value="${r.startHour}" min="0" max="23" onchange="timeRates[${idx}].startHour = Number(this.value)" style="width: 65px;" />
+          </label>
+          <label style="font-size: 0.78rem; margin: 0;">End Hr:
+            <input type="number" value="${r.endHour}" min="1" max="24" onchange="timeRates[${idx}].endHour = Number(this.value)" style="width: 65px;" />
+          </label>
+          <label style="font-size: 0.78rem; margin: 0;">₱/hr:
+            <input type="number" value="${r.rate}" min="0" onchange="timeRates[${idx}].rate = Number(this.value)" style="width: 85px;" />
+          </label>
+          <button type="button" class="btn btn-red" style="padding: 6px 10px; font-size: 0.75rem;" onclick="timeRates.splice(${idx}, 1); renderTimeRatesEditor();">Remove</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("add-rate-btn").onclick = () => {
+      timeRates.push({ label: "Night Rate", startHour: 17, endHour: 23, rate: 350 });
+      renderTimeRatesEditor();
+    };
 
     function renderPromoEditor() {
       const box = document.getElementById("promo-list");
@@ -171,35 +219,33 @@
       });
     }
 
-    const addPromoBtn = document.getElementById("add-promo-btn");
-    if (addPromoBtn) {
-      addPromoBtn.onclick = () => {
-        promoBundles.push({ name: "2-Hr Barkada Promo", hours: 2, price: 500, active: true });
-        renderPromoEditor();
-      };
-    }
+    document.getElementById("add-promo-btn").onclick = () => {
+      promoBundles.push({ name: "2-Hr Barkada Promo", hours: 2, price: 500, active: true });
+      renderPromoEditor();
+    };
     async function loadBannerSettings() {
       try {
         const res = await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, { headers });
         const data = await res.json();
         if (data && data[0]) {
           const s = data[0];
-          if (document.getElementById("range-zoom")) {
-            document.getElementById("range-zoom").value = s.banner_zoom;
-            document.getElementById("range-x").value = s.banner_x;
-            document.getElementById("range-y").value = s.banner_y;
-            document.getElementById("range-h").value = s.banner_height;
-            updateBannerPreview();
-          }
-          if (s.hourly_rate && document.getElementById("set-rate")) document.getElementById("set-rate").value = s.hourly_rate;
-          if (s.gcash_number && document.getElementById("set-gcash-num")) document.getElementById("set-gcash-num").value = s.gcash_number;
-          if (s.gcash_name && document.getElementById("set-gcash-name")) document.getElementById("set-gcash-name").value = s.gcash_name;
-          if (s.gcash_qr_data && document.getElementById("qr-preview")) {
+          document.getElementById("range-zoom").value = s.banner_zoom;
+          document.getElementById("range-x").value = s.banner_x;
+          document.getElementById("range-y").value = s.banner_y;
+          document.getElementById("range-h").value = s.banner_height;
+          updateBannerPreview();
+
+          if (s.hourly_rate) document.getElementById("set-rate").value = s.hourly_rate;
+          if (s.gcash_number) document.getElementById("set-gcash-num").value = s.gcash_number;
+          if (s.gcash_name) document.getElementById("set-gcash-name").value = s.gcash_name;
+          if (s.gcash_qr_data) {
             currentQrData = s.gcash_qr_data;
             document.getElementById("qr-preview").src = currentQrData;
           }
           promoBundles = Array.isArray(s.promo_bundles) ? s.promo_bundles : [];
           renderPromoEditor();
+          timeRates = Array.isArray(s.time_rates) ? s.time_rates : [];
+          renderTimeRatesEditor();
         }
       } catch (e) {
         console.error("Could not load settings:", e);
@@ -224,62 +270,57 @@
     }
 
     ["range-zoom", "range-x", "range-y", "range-h"].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.oninput = updateBannerPreview;
+      document.getElementById(id).oninput = updateBannerPreview;
     });
 
-    const qrInput = document.getElementById("qr-file-input");
-    if (qrInput) {
-      qrInput.onchange = e => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = ev => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const size = 350;
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, size, size);
-            const scale = Math.min(size / img.width, size / img.height);
-            const w = img.width * scale;
-            const h = img.height * scale;
-            ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-            currentQrData = canvas.toDataURL("image/jpeg", 0.85);
-            document.getElementById("qr-preview").src = currentQrData;
-          };
-          img.src = ev.target.result;
+    document.getElementById("qr-file-input").onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 350;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          currentQrData = canvas.toDataURL("image/jpeg", 0.85);
+          document.getElementById("qr-preview").src = currentQrData;
         };
-        reader.readAsDataURL(file);
+        img.src = ev.target.result;
       };
-    }
+      reader.readAsDataURL(file);
+    };
 
-     const saveBannerBtn = document.getElementById("save-banner-btn");
-    if (saveBannerBtn) {
-      saveBannerBtn.onclick = async () => {
-        saveBannerBtn.textContent = "Saving...";
-        await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
-          method: "PATCH",
-          headers,
-          body: JSON.stringify({
-            banner_zoom: Number(document.getElementById("range-zoom").value),
-            banner_x: Number(document.getElementById("range-x").value),
-            banner_y: Number(document.getElementById("range-y").value),
-            banner_height: Number(document.getElementById("range-h").value),
-            hourly_rate: Number(document.getElementById("set-rate").value),
-            gcash_number: document.getElementById("set-gcash-num").value.trim(),
-            gcash_name: document.getElementById("set-gcash-name").value.trim(),
-            gcash_qr_data: currentQrData,
-            promo_bundles: promoBundles
-          })
-        });
-        saveBannerBtn.textContent = "Saved!";
-        setTimeout(() => (saveBannerBtn.textContent = "Save All Site Settings"), 1500);
-      };
-    }
+    document.getElementById("save-banner-btn").onclick = async () => {
+      const btn = document.getElementById("save-banner-btn");
+      btn.textContent = "Saving...";
+      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          banner_zoom: Number(document.getElementById("range-zoom").value),
+          banner_x: Number(document.getElementById("range-x").value),
+          banner_y: Number(document.getElementById("range-y").value),
+          banner_height: Number(document.getElementById("range-h").value),
+          hourly_rate: Number(document.getElementById("set-rate").value),
+          gcash_number: document.getElementById("set-gcash-num").value.trim(),
+          gcash_name: document.getElementById("set-gcash-name").value.trim(),
+          gcash_qr_data: currentQrData,
+          promo_bundles: promoBundles,
+          time_rates: timeRates
+        })
+      });
+      btn.textContent = "Saved!";
+      setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
+    };
 
     async function loadBookings() {
       const list = document.getElementById("bookings-list");
@@ -353,5 +394,4 @@
     };
   </script>
 </body>
-</html>
 </html>
