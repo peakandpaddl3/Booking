@@ -9,7 +9,8 @@ const CONFIG = {
   supabaseAnonKey: "sb_publishable_ccBH2mBZycjN6RVicoy_7A_eu_Rs0ZI",
   gcashNumber: "0917 123 4567",
   gcashName: "Peak and Paddle",
-  gcashQrImage: "gcash-qr.png"
+  gcashQrImage: "gcash-qr.png",
+  promoBundles: []
 };
 
 let selectedCourts = [];
@@ -24,15 +25,41 @@ function formatHour(h) {
   return `${hr}:00 ${period}`;
 }
 
+async function applyBannerSettings() {
+  try {
+    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
+      headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${CONFIG.supabaseAnonKey}` }
+    });
+    const data = await res.json();
+    if (data && data[0]) {
+      const s = data[0];
+      const header = document.getElementById("main-header");
+      if (header) {
+        header.style.backgroundSize = `${s.banner_zoom}% auto`;
+        header.style.backgroundPosition = `${s.banner_x}% ${s.banner_y}%`;
+        header.style.height = `${s.banner_height}px`;
+      }
+      if (s.hourly_rate) {
+        CONFIG.hourlyRate = Number(s.hourly_rate);
+        document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
+        updateTotal();
+      }
+      if (s.gcash_number) CONFIG.gcashNumber = s.gcash_number;
+      if (s.gcash_name) CONFIG.gcashName = s.gcash_name;
+      if (s.gcash_qr_data) CONFIG.gcashQrImage = s.gcash_qr_data;
+      if (Array.isArray(s.promo_bundles)) CONFIG.promoBundles = s.promo_bundles;
+    }
+  } catch (e) {}
+}
+
 function init() {
   document.getElementById("ui-name").textContent = CONFIG.facilityName;
   document.getElementById("ui-address").textContent = CONFIG.address;
   document.getElementById("ui-hours").textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
   document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
   renderCourts();
-  if (typeof applyBannerSettings === "function") applyBannerSettings();
+  applyBannerSettings();
 }
-
 function renderCourts() {
   const box = document.getElementById("court-list");
   box.innerHTML = "";
@@ -147,15 +174,38 @@ function renderSlots() {
     box.appendChild(el);
   }
 }
+function calculateBookingCost(totalCourtHours) {
+  const activePromos = (CONFIG.promoBundles || [])
+    .filter(p => p.active && p.hours > 0 && p.price > 0)
+    .sort((a, b) => b.hours - a.hours);
+
+  let remaining = totalCourtHours;
+  let total = 0;
+  let appliedNames = [];
+
+  for (const promo of activePromos) {
+    while (remaining >= promo.hours) {
+      total += Number(promo.price);
+      remaining -= Number(promo.hours);
+      appliedNames.push(promo.name);
+    }
+  }
+  total += remaining * CONFIG.hourlyRate;
+  return { total, appliedNames };
+}
 
 function updateTotal() {
   const courtCount = selectedCourts.length;
   const slotCount = selectedSlots.length;
   const totalCourtHours = courtCount * slotCount;
-  const total = totalCourtHours * CONFIG.hourlyRate;
+  const { total, appliedNames } = calculateBookingCost(totalCourtHours);
 
-  document.getElementById("ui-hours-count").textContent =
-    `${slotCount} ${slotCount === 1 ? "hr" : "hrs"} × ${courtCount} ${courtCount === 1 ? "court" : "courts"}`;
+  const promoBadge = appliedNames.length
+    ? ` <span style="color:#16a34a; font-weight:700;">(${appliedNames.join(" + ")} applied!)</span>`
+    : "";
+
+  document.getElementById("ui-hours-count").innerHTML =
+    `${slotCount} ${slotCount === 1 ? "hr" : "hrs"} × ${courtCount} ${courtCount === 1 ? "court" : "courts"}${promoBadge}`;
   document.getElementById("ui-total").textContent = `₱${total.toLocaleString()}`;
 
   const step4 = document.getElementById("step-4");
@@ -173,7 +223,7 @@ document.getElementById("review-btn").onclick = () => {
   if (!selectedCourts.length || !selectedSlots.length) return alert("Please select at least one court and time slot.");
   if (!name || !contact) return alert("Please enter your Full Name and Contact Number.");
 
-  const total = selectedCourts.length * selectedSlots.length * CONFIG.hourlyRate;
+  const { total, appliedNames } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
   const courtsLabel = [...selectedCourts].sort().join(" & ");
 
   document.getElementById("modal-title").textContent = "Review & Pay via GCash";
@@ -185,6 +235,7 @@ document.getElementById("review-btn").onclick = () => {
       <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;">
         <span style="color:#6b7280;">Time</span><strong style="text-align:right;">${selectedSlots.join("<br>")}</strong>
       </div>
+      ${appliedNames.length ? `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;"><span style="color:#16a34a;">Promo Applied</span><strong style="color:#16a34a;">${appliedNames.join(" + ")}</strong></div>` : ""}
       <div style="display:flex; justify-content:space-between; padding:8px 0; font-size:1rem;">
         <span style="color:#6b7280;">Amount Due</span><strong>₱${total.toLocaleString()}</strong>
       </div>
@@ -221,7 +272,12 @@ document.getElementById("confirm-btn").onclick = async () => {
   const contact = document.getElementById("contact-no").value.trim();
   const email = document.getElementById("email").value.trim();
   const baseNotes = document.getElementById("notes").value.trim();
-  const notes = [`GCash Ref: ${gcashRef}`, baseNotes].filter(Boolean).join(" | ");
+  const { total, appliedNames } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
+  const promoNote = appliedNames.length ? `Promo: ${appliedNames.join(" + ")}` : "";
+  const notes = [`GCash Ref: ${gcashRef}`, promoNote, baseNotes].filter(Boolean).join(" | ");
+
+  const totalRows = selectedCourts.length * selectedSlots.length;
+  const perSlotAmount = Math.round((total / totalRows) * 100) / 100;
 
   const rows = [];
   selectedCourts.forEach(court => {
@@ -234,7 +290,7 @@ document.getElementById("confirm-btn").onclick = async () => {
         contact_no: contact,
         email,
         notes,
-        total_amount: CONFIG.hourlyRate,
+        total_amount: perSlotAmount,
         status: "pending"
       });
     });
@@ -265,29 +321,4 @@ document.getElementById("confirm-btn").onclick = async () => {
   document.getElementById("modal-actions").classList.add("hidden");
 };
 
-async function applyBannerSettings() {
-  try {
-    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
-      headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${CONFIG.supabaseAnonKey}` }
-    });
-    const data = await res.json();
-    if (data && data[0]) {
-      const s = data[0];
-      const header = document.getElementById("main-header");
-      if (header) {
-        header.style.backgroundSize = `${s.banner_zoom}% auto`;
-        header.style.backgroundPosition = `${s.banner_x}% ${s.banner_y}%`;
-        header.style.height = `${s.banner_height}px`;
-      }
-      if (s.hourly_rate) {
-        CONFIG.hourlyRate = Number(s.hourly_rate);
-        document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
-        updateTotal();
-      }
-      if (s.gcash_number) CONFIG.gcashNumber = s.gcash_number;
-      if (s.gcash_name) CONFIG.gcashName = s.gcash_name;
-      if (s.gcash_qr_data) CONFIG.gcashQrImage = s.gcash_qr_data;
-    }
-  } catch (e) {}
-}
 init();
