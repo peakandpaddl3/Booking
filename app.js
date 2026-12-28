@@ -261,8 +261,9 @@ document.getElementById("next-days").onclick = () => { dateOffset++; renderDates
 document.getElementById("review-btn").onclick = () => {
   const name = document.getElementById("full-name").value.trim();
   const contact = document.getElementById("contact-no").value.trim();
+  const email = document.getElementById("email").value.trim();
   if (!selectedCourts.length || !selectedSlots.length) return alert("Please select at least one court and time slot.");
-  if (!name || !contact) return alert("Please enter your Full Name and Contact Number.");
+  if (!name || !contact || !email) return alert("Please enter your Full Name, Contact Number, and Email Address.");
 
   const { total, appliedNames } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
   const courtsLabel = [...selectedCourts].sort().join(" & ");
