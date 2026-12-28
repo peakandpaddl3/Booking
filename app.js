@@ -10,7 +10,8 @@ const CONFIG = {
   gcashNumber: "0917 123 4567",
   gcashName: "Peak and Paddle",
   gcashQrImage: "gcash-qr.png",
-  promoBundles: []
+  promoBundles: [],
+  timeRates: []
 };
 
 let selectedCourts = [];
@@ -23,6 +24,18 @@ function formatHour(h) {
   const period = h >= 12 && h < 24 ? "PM" : "AM";
   const hr = h % 12 === 0 ? 12 : h % 12;
   return `${hr}:00 ${period}`;
+}
+
+function getRateForHour(h) {
+  const match = (CONFIG.timeRates || []).find(r => h >= Number(r.startHour) && h < Number(r.endHour));
+  return match ? Number(match.rate) : Number(CONFIG.hourlyRate);
+}
+
+function getRateForSlotLabel(label) {
+  for (let h = CONFIG.openHour; h < CONFIG.closeHour; h++) {
+    if (`${formatHour(h)} - ${formatHour(h + 1)}` === label) return getRateForHour(h);
+  }
+  return Number(CONFIG.hourlyRate);
 }
 
 async function applyBannerSettings() {
@@ -41,13 +54,15 @@ async function applyBannerSettings() {
       }
       if (s.hourly_rate) {
         CONFIG.hourlyRate = Number(s.hourly_rate);
-        document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
-        updateTotal();
+        document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
       }
       if (s.gcash_number) CONFIG.gcashNumber = s.gcash_number;
       if (s.gcash_name) CONFIG.gcashName = s.gcash_name;
       if (s.gcash_qr_data) CONFIG.gcashQrImage = s.gcash_qr_data;
       if (Array.isArray(s.promo_bundles)) CONFIG.promoBundles = s.promo_bundles;
+      if (Array.isArray(s.time_rates)) CONFIG.timeRates = s.time_rates;
+      renderSlots();
+      updateTotal();
     }
   } catch (e) {}
 }
@@ -56,7 +71,7 @@ function init() {
   document.getElementById("ui-name").textContent = CONFIG.facilityName;
   document.getElementById("ui-address").textContent = CONFIG.address;
   document.getElementById("ui-hours").textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
-  document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr per court`;
+  document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
   renderCourts();
   applyBannerSettings();
 }
@@ -148,14 +163,16 @@ async function loadBookedSlots() {
 
 function renderSlots() {
   const box = document.getElementById("time-grid");
+  if (!box) return;
   box.innerHTML = "";
   for (let h = CONFIG.openHour; h < CONFIG.closeHour; h++) {
     const label = `${formatHour(h)} - ${formatHour(h + 1)}`;
+    const slotRate = getRateForHour(h);
     const isBooked = bookedSlots.includes(label);
     const isSelected = selectedSlots.includes(label);
 
     const el = document.createElement("div");
-    el.textContent = label;
+    el.innerHTML = `<div>${label}</div><div style="font-size:0.7rem; opacity:0.75; margin-top:2px;">₱${slotRate.toLocaleString()}/hr</div>`;
     if (isBooked) {
       el.className = "py-3 px-2 rounded-xl text-xs font-semibold text-center bg-gray-200 text-gray-400 line-through cursor-not-allowed";
     } else if (isSelected) {
@@ -175,23 +192,42 @@ function renderSlots() {
   }
 }
 function calculateBookingCost(totalCourtHours) {
+  const courtCount = selectedCourts.length;
+  let standardTotal = 0;
+  selectedSlots.forEach(label => {
+    standardTotal += getRateForSlotLabel(label) * courtCount;
+  });
+
   const activePromos = (CONFIG.promoBundles || [])
     .filter(p => p.active && p.hours > 0 && p.price > 0)
     .sort((a, b) => b.hours - a.hours);
 
-  let remaining = totalCourtHours;
-  let total = 0;
-  let appliedNames = [];
+  if (!activePromos.length || totalCourtHours === 0) {
+    return { total: standardTotal, appliedNames: [] };
+  }
 
+  let hourlyRates = [];
+  selectedSlots.forEach(label => {
+    const r = getRateForSlotLabel(label);
+    for (let i = 0; i < courtCount; i++) hourlyRates.push(r);
+  });
+  hourlyRates.sort((a, b) => a - b);
+
+  let bundleTotal = 0;
+  let appliedNames = [];
   for (const promo of activePromos) {
-    while (remaining >= promo.hours) {
-      total += Number(promo.price);
-      remaining -= Number(promo.hours);
+    while (hourlyRates.length >= promo.hours) {
+      bundleTotal += Number(promo.price);
+      hourlyRates.splice(hourlyRates.length - promo.hours, promo.hours);
       appliedNames.push(promo.name);
     }
   }
-  total += remaining * CONFIG.hourlyRate;
-  return { total, appliedNames };
+  bundleTotal += hourlyRates.reduce((sum, r) => sum + r, 0);
+
+  if (bundleTotal < standardTotal) {
+    return { total: bundleTotal, appliedNames };
+  }
+  return { total: standardTotal, appliedNames: [] };
 }
 
 function updateTotal() {
