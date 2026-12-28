@@ -128,13 +128,16 @@
       Authorization: `Bearer ${ADMIN_CONFIG.supabaseAnonKey}`
     };
 
-    // Simple PIN Login
+    let currentQrData = "gcash-qr.png";
+    let promoBundles = [];
+
     document.getElementById("login-btn").onclick = () => {
       const entered = document.getElementById("pin-input").value.trim();
       if (entered === ADMIN_CONFIG.adminPin) {
         document.getElementById("login-screen").classList.add("hidden");
         document.getElementById("admin-screen").classList.remove("hidden");
         loadBookings();
+        loadBannerSettings();
       } else {
         alert("Incorrect PIN. Please try again.");
       }
@@ -144,7 +147,140 @@
       if (e.key === "Enter") document.getElementById("login-btn").click();
     });
 
-    // Load Bookings from Supabase
+    function renderPromoEditor() {
+      const box = document.getElementById("promo-list");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!promoBundles.length) {
+        box.innerHTML = `<p style="font-size: 0.82rem; color: #6b7280;">No promo bundles active. Regular hourly rate applies.</p>`;
+        return;
+      }
+      promoBundles.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #f9fafb; padding: 10px; border-radius: 10px; border: 1px solid #e5e7eb;";
+        row.innerHTML = `
+          <input type="text" value="${p.name}" placeholder="Promo Name" onchange="promoBundles[${idx}].name = this.value" style="flex: 2; min-width: 140px;" />
+          <input type="number" value="${p.hours}" min="2" placeholder="Hours" onchange="promoBundles[${idx}].hours = Number(this.value)" style="width: 75px;" />
+          <input type="number" value="${p.price}" min="1" placeholder="Bundle ₱" onchange="promoBundles[${idx}].price = Number(this.value)" style="width: 95px;" />
+          <label style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; margin: 0; cursor: pointer;">
+            <input type="checkbox" ${p.active ? "checked" : ""} onchange="promoBundles[${idx}].active = this.checked" style="width: auto;" /> Active
+          </label>
+          <button type="button" class="btn btn-red" style="padding: 6px 10px; font-size: 0.75rem;" onclick="promoBundles.splice(${idx}, 1); renderPromoEditor();">Remove</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    const addPromoBtn = document.getElementById("add-promo-btn");
+    if (addPromoBtn) {
+      addPromoBtn.onclick = () => {
+        promoBundles.push({ name: "2-Hr Barkada Promo", hours: 2, price: 500, active: true });
+        renderPromoEditor();
+      };
+    }
+    async function loadBannerSettings() {
+      try {
+        const res = await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, { headers });
+        const data = await res.json();
+        if (data && data[0]) {
+          const s = data[0];
+          if (document.getElementById("range-zoom")) {
+            document.getElementById("range-zoom").value = s.banner_zoom;
+            document.getElementById("range-x").value = s.banner_x;
+            document.getElementById("range-y").value = s.banner_y;
+            document.getElementById("range-h").value = s.banner_height;
+            updateBannerPreview();
+          }
+          if (s.hourly_rate && document.getElementById("set-rate")) document.getElementById("set-rate").value = s.hourly_rate;
+          if (s.gcash_number && document.getElementById("set-gcash-num")) document.getElementById("set-gcash-num").value = s.gcash_number;
+          if (s.gcash_name && document.getElementById("set-gcash-name")) document.getElementById("set-gcash-name").value = s.gcash_name;
+          if (s.gcash_qr_data && document.getElementById("qr-preview")) {
+            currentQrData = s.gcash_qr_data;
+            document.getElementById("qr-preview").src = currentQrData;
+          }
+          promoBundles = Array.isArray(s.promo_bundles) ? s.promo_bundles : [];
+          renderPromoEditor();
+        }
+      } catch (e) {
+        console.error("Could not load settings:", e);
+      }
+    }
+
+    function updateBannerPreview() {
+      const z = document.getElementById("range-zoom").value;
+      const x = document.getElementById("range-x").value;
+      const y = document.getElementById("range-y").value;
+      const h = document.getElementById("range-h").value;
+
+      document.getElementById("val-zoom").textContent = z;
+      document.getElementById("val-x").textContent = x;
+      document.getElementById("val-y").textContent = y;
+      document.getElementById("val-h").textContent = h;
+
+      const prev = document.getElementById("banner-preview");
+      prev.style.backgroundSize = `${z}% auto`;
+      prev.style.backgroundPosition = `${x}% ${y}%`;
+      prev.style.height = `${h}px`;
+    }
+
+    ["range-zoom", "range-x", "range-y", "range-h"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.oninput = updateBannerPreview;
+    });
+
+    const qrInput = document.getElementById("qr-file-input");
+    if (qrInput) {
+      qrInput.onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const size = 350;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, size, size);
+            const scale = Math.min(size / img.width, size / img.height);
+            const w = img.width * scale;
+            const h = img.height * scale;
+            ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+            currentQrData = canvas.toDataURL("image/jpeg", 0.85);
+            document.getElementById("qr-preview").src = currentQrData;
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+
+    const saveBannerBtn = document.getElementById("save-banner-btn");
+    if (saveBannerBtn) {
+      saveBannerBtn.onclick = async () => {
+        saveBannerBtn.textContent = "Saving...";
+        await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            banner_zoom: Number(document.getElementById("range-zoom").value),
+            banner_x: Number(document.getElementById("range-x").value),
+            banner_y: Number(document.getElementById("range-y").value),
+            banner_height: Number(document.getElementById("range-h").value),
+            hourly_rate: Number(document.getElementById("set-rate").value),
+            gcash_number: document.getElementById("set-gcash-num").value.trim(),
+            gcash_name: document.getElementById("set-gcash-name").value.trim(),
+            gcash_qr_data: currentQrData,
+            promo_bundles: promoBundles
+          })
+        });
+        saveBannerBtn.textContent = "Saved!";
+        setTimeout(() => (saveBannerBtn.textContent = "Save All Site Settings"), 1500);
+      };
+    }
+
     async function loadBookings() {
       const list = document.getElementById("bookings-list");
       list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
@@ -215,156 +351,7 @@
       document.getElementById("filter-court").value = "ALL";
       loadBookings();
     };
-
-            let currentQrData = "gcash-qr.png";
-
-    async function loadBannerSettings() {
-      const res = await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, { headers });
-      const data = await res.json();
-      if (data && data[0]) {
-        const s = data[0];
-        document.getElementById("range-zoom").value = s.banner_zoom;
-        document.getElementById("range-x").value = s.banner_x;
-        document.getElementById("range-y").value = s.banner_y;
-        document.getElementById("range-h").value = s.banner_height;
-        updateBannerPreview();
-
-        if (s.hourly_rate) document.getElementById("set-rate").value = s.hourly_rate;
-        if (s.gcash_number) document.getElementById("set-gcash-num").value = s.gcash_number;
-        if (s.gcash_name) document.getElementById("set-gcash-name").value = s.gcash_name;
-        if (s.gcash_qr_data) {
-       currentQrData = s.gcash_qr_data;
-       document.getElementById("qr-preview").src = currentQrData;
-     }
-     promoBundles = Array.isArray(s.promo_bundles) ? s.promo_bundles : [];
-     renderPromoEditor();
-   }
- }
-
-    }
-
-    // Automatically resize & compress uploaded QR image so it saves fast
-    document.getElementById("qr-file-input").onchange = e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          const size = 350;
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext("2d");
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, size, size);
-          const scale = Math.min(size / img.width, size / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
-          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-          currentQrData = canvas.toDataURL("image/jpeg", 0.85);
-          document.getElementById("qr-preview").src = currentQrData;
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    };
-
-    document.getElementById("save-banner-btn").onclick = async () => {
-      const btn = document.getElementById("save-banner-btn");
-      btn.textContent = "Saving...";
-      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({
-          banner_zoom: Number(document.getElementById("range-zoom").value),
-          banner_x: Number(document.getElementById("range-x").value),
-          banner_y: Number(document.getElementById("range-y").value),
-          banner_height: Number(document.getElementById("range-h").value),
-          hourly_rate: Number(document.getElementById("set-rate").value),
-          gcash_number: document.getElementById("set-gcash-num").value.trim(),
-          gcash_name: document.getElementById("set-gcash-name").value.trim(),
-          gcash_qr_data: currentQrData,
-       promo_bundles: promoBundles
-     })
-   });
-   btn.textContent = "Saved!";
-   setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
- };
-        })
-      });
-      btn.textContent = "Saved!";
-      setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
-    };
-
-    function updateBannerPreview() {
-      const z = document.getElementById("range-zoom").value;
-      const x = document.getElementById("range-x").value;
-      const y = document.getElementById("range-y").value;
-      const h = document.getElementById("range-h").value;
-
-      document.getElementById("val-zoom").textContent = z;
-      document.getElementById("val-x").textContent = x;
-      document.getElementById("val-y").textContent = y;
-      document.getElementById("val-h").textContent = h;
-
-      const prev = document.getElementById("banner-preview");
-      prev.style.backgroundSize = `${z}% auto`;
-      prev.style.backgroundPosition = `${x}% ${y}%`;
-      prev.style.height = `${h}px`;
-    }
-
-    ["range-zoom", "range-x", "range-y", "range-h"].forEach(id => {
-      document.getElementById(id).oninput = updateBannerPreview;
-    });
-
-    document.getElementById("save-banner-btn").onclick = async () => {
-      const btn = document.getElementById("save-banner-btn");
-      btn.textContent = "Saving...";
-      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({
-          banner_zoom: Number(document.getElementById("range-zoom").value),
-          banner_x: Number(document.getElementById("range-x").value),
-          banner_y: Number(document.getElementById("range-y").value),
-          banner_height: Number(document.getElementById("range-h").value)
-        })
-      });
-      btn.textContent = "Saved!";
-      setTimeout(() => (btn.textContent = "Save Banner Layout"), 1500);
-    };
-    let promoBundles = [];
-
-    function renderPromoEditor() {
-      const box = document.getElementById("promo-list");
-      box.innerHTML = "";
-      if (!promoBundles.length) {
-        box.innerHTML = `<p style="font-size: 0.82rem; color: #6b7280;">No promo bundles active. Regular hourly rate applies.</p>`;
-        return;
-      }
-      promoBundles.forEach((p, idx) => {
-        const row = document.createElement("div");
-        row.style.cssText = "display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #f9fafb; padding: 10px; border-radius: 10px; border: 1px solid #e5e7eb;";
-        row.innerHTML = `
-          <input type="text" value="${p.name}" placeholder="Promo Name" onchange="promoBundles[${idx}].name = this.value" style="flex: 2; min-width: 140px;" />
-          <input type="number" value="${p.hours}" min="2" placeholder="Hours" onchange="promoBundles[${idx}].hours = Number(this.value)" style="width: 75px;" title="Court-hours required" />
-          <input type="number" value="${p.price}" min="1" placeholder="Bundle ₱" onchange="promoBundles[${idx}].price = Number(this.value)" style="width: 95px;" title="Total bundle price" />
-          <label style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; margin: 0; cursor: pointer;">
-            <input type="checkbox" ${p.active ? "checked" : ""} onchange="promoBundles[${idx}].active = this.checked" style="width: auto;" /> Active
-          </label>
-          <button type="button" class="btn btn-red" style="padding: 6px 10px; font-size: 0.75rem;" onclick="promoBundles.splice(${idx}, 1); renderPromoEditor();">Remove</button>
-        `;
-        box.appendChild(row);
-      });
-    }
-
-    document.getElementById("add-promo-btn").onclick = () => {
-      promoBundles.push({ name: "2-Hr Barkada Promo", hours: 2, price: 500, active: true });
-      renderPromoEditor();
-    };
-    loadBannerSettings();
-
   </script>
 </body>
+</html>
 </html>
