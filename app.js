@@ -191,7 +191,7 @@ function renderSlots() {
     box.appendChild(el);
   }
 }
-function calculateBookingCost(totalCourtHours)
+function calculateBookingCost(totalCourtHours) {
   const courtCount = selectedCourts.length;
   let standardTotal = 0;
   selectedSlots.forEach(label => {
@@ -206,7 +206,6 @@ function calculateBookingCost(totalCourtHours)
     return { total: standardTotal, appliedNames: [] };
   }
 
-  // Calculate bundle per court first so 2 courts x 3 hrs gets 2 bundles cleanly
   const slotCount = selectedSlots.length;
   let perCourtRemaining = slotCount;
   let perCourtBundleCost = 0;
@@ -221,7 +220,6 @@ function calculateBookingCost(totalCourtHours)
   }
 
   if (perCourtApplied.length > 0) {
-    // Add any leftover single hours using their exact time-of-day rates (cheapest leftover hours)
     const slotRates = selectedSlots.map(label => getRateForSlotLabel(label)).sort((a, b) => a - b);
     const leftoverCost = slotRates.slice(0, perCourtRemaining).reduce((sum, r) => sum + r, 0);
     const totalBundleCost = (perCourtBundleCost + leftoverCost) * courtCount;
