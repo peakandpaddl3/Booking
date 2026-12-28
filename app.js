@@ -191,7 +191,7 @@ function renderSlots() {
     box.appendChild(el);
   }
 }
-function calculateBookingCost(totalCourtHours) {
+function calculateBookingCost(totalCourtHours)
   const courtCount = selectedCourts.length;
   let standardTotal = 0;
   selectedSlots.forEach(label => {
