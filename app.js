@@ -314,10 +314,9 @@ document.getElementById("confirm-btn").onclick = async () => {
   const name = document.getElementById("full-name").value.trim();
   const contact = document.getElementById("contact-no").value.trim();
   const email = document.getElementById("email").value.trim();
-  const baseNotes = document.getElementById("notes").value.trim();
   const { total, appliedNames } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
   const promoNote = appliedNames.length ? `Promo: ${appliedNames.join(" + ")}` : "";
-  const notes = [`GCash Ref: ${gcashRef}`, promoNote, baseNotes].filter(Boolean).join(" | ");
+  const notes = [`GCash Ref: ${gcashRef}`, promoNote].filter(Boolean).join(" | ");
 
   const totalRows = selectedCourts.length * selectedSlots.length;
   const perSlotAmount = Math.round((total / totalRows) * 100) / 100;
