@@ -172,7 +172,7 @@ function renderSlots() {
     const isSelected = selectedSlots.includes(label);
 
     const el = document.createElement("div");
-    el.innerHTML = `<div>${label}</div><div style="font-size:0.7rem; opacity:0.75; margin-top:2px;">₱${slotRate.toLocaleString()}/hr</div>`;
+    el.textContent = label;
     if (isBooked) {
       el.className = "py-3 px-2 rounded-xl text-xs font-semibold text-center bg-gray-200 text-gray-400 line-through cursor-not-allowed";
     } else if (isSelected) {
