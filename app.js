@@ -206,27 +206,34 @@ function calculateBookingCost(totalCourtHours) {
     return { total: standardTotal, appliedNames: [] };
   }
 
-  let hourlyRates = [];
-  selectedSlots.forEach(label => {
-    const r = getRateForSlotLabel(label);
-    for (let i = 0; i < courtCount; i++) hourlyRates.push(r);
-  });
-  hourlyRates.sort((a, b) => a - b);
+  // Calculate bundle per court first so 2 courts x 3 hrs gets 2 bundles cleanly
+  const slotCount = selectedSlots.length;
+  let perCourtRemaining = slotCount;
+  let perCourtBundleCost = 0;
+  let perCourtApplied = [];
 
-  let bundleTotal = 0;
-  let appliedNames = [];
   for (const promo of activePromos) {
-    while (hourlyRates.length >= promo.hours) {
-      bundleTotal += Number(promo.price);
-      hourlyRates.splice(hourlyRates.length - promo.hours, promo.hours);
-      appliedNames.push(promo.name);
+    while (perCourtRemaining >= promo.hours) {
+      perCourtBundleCost += Number(promo.price);
+      perCourtRemaining -= Number(promo.hours);
+      perCourtApplied.push(promo.name);
     }
   }
-  bundleTotal += hourlyRates.reduce((sum, r) => sum + r, 0);
 
-  if (bundleTotal < standardTotal) {
-    return { total: bundleTotal, appliedNames };
+  if (perCourtApplied.length > 0) {
+    // Add any leftover single hours using their exact time-of-day rates (cheapest leftover hours)
+    const slotRates = selectedSlots.map(label => getRateForSlotLabel(label)).sort((a, b) => a - b);
+    const leftoverCost = slotRates.slice(0, perCourtRemaining).reduce((sum, r) => sum + r, 0);
+    const totalBundleCost = (perCourtBundleCost + leftoverCost) * courtCount;
+
+    if (totalBundleCost <= standardTotal) {
+      const displayNames = courtCount > 1
+        ? perCourtApplied.map(n => `${n} ×${courtCount}`)
+        : perCourtApplied;
+      return { total: totalBundleCost, appliedNames: displayNames };
+    }
   }
+
   return { total: standardTotal, appliedNames: [] };
 }
 
