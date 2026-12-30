@@ -5,8 +5,9 @@ const CONFIG = {
   serviceCharge: 5,
   openHour: 5,
   closeHour: 23,
+  disabledHours: [],
   courts: ["Court 1", "Court 2"],
-  supabaseUrl: "https://fkvtxsyozilpuheexjio.supabase.co",
+  supabaseUrl: "https://supabase.co",
   supabaseAnonKey: "sb_publishable_ccBH2mBZycjN6RVicoy_7A_eu_Rs0ZI",
   gcashNumber: "0917 123 4567",
   gcashName: "Peak and Paddle",
@@ -80,6 +81,11 @@ async function applyBannerSettings() {
       if (s.bank_qr_data) CONFIG.bankQrImage = s.bank_qr_data;
       if (Array.isArray(s.promo_bundles)) CONFIG.promoBundles = s.promo_bundles;
       if (Array.isArray(s.time_rates)) CONFIG.timeRates = s.time_rates;
+      if (s.open_hour !== undefined && s.open_hour !== null) CONFIG.openHour = Number(s.open_hour);
+      if (s.close_hour !== undefined && s.close_hour !== null) CONFIG.closeHour = Number(s.close_hour);
+      if (Array.isArray(s.disabled_hours)) CONFIG.disabledHours = s.disabled_hours.map(Number);
+
+      document.getElementById("ui-hours").textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
       renderSlots();
       updateTotal();
     }
@@ -185,8 +191,9 @@ function renderSlots() {
   if (!box) return;
   box.innerHTML = "";
   for (let h = CONFIG.openHour; h < CONFIG.closeHour; h++) {
+    if ((CONFIG.disabledHours || []).includes(h)) continue;
+
     const label = `${formatHour(h)} - ${formatHour(h + 1)}`;
-    const slotRate = getRateForHour(h);
     const isBooked = bookedSlots.includes(label);
     const isSelected = selectedSlots.includes(label);
 
