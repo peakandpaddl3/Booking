@@ -163,6 +163,11 @@
     <div class="card">
       <div class="controls">
         <input type="date" id="filter-date" />
+        <select id="filter-period">
+          <option value="ALL">All Dates</option>
+          <option value="WEEK">This Week</option>
+          <option value="MONTH">This Month</option>
+        </select>
         <select id="filter-court">
           <option value="ALL">All Courts</option>
           <option value="Court 1">Court 1</option>
@@ -173,10 +178,14 @@
         <button type="button" class="btn btn-green" id="export-csv-btn">Export CSV</button>
       </div>
 
-      <div id="revenue-summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 14px; border: 1px solid #e5e7eb;">
+      <div id="revenue-summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 14px; border: 1px solid #e5e7eb;">
         <div>
           <span style="display: block; font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase;">Paid Revenue</span>
           <strong id="sum-paid" style="font-size: 1.35rem; color: #166534;">₱0</strong>
+        </div>
+        <div>
+          <span style="display: block; font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase;">Service Charges</span>
+          <strong id="sum-service" style="font-size: 1.35rem; color: #1e40af;">₱0</strong>
         </div>
         <div>
           <span style="display: block; font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase;">Pending Verification</span>
@@ -250,8 +259,7 @@
       if (entered === ADMIN_CONFIG.adminPin) {
         document.getElementById("login-screen").classList.add("hidden");
         document.getElementById("admin-screen").classList.remove("hidden");
-        loadBookings();
-        loadBannerSettings();
+        loadBannerSettings().then(loadBookings);
       } else {
         alert("Incorrect PIN. Please try again.");
       }
@@ -494,6 +502,7 @@
         })
       });
       btn.textContent = "Saved!";
+      loadBookings();
       setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
     };
 
@@ -535,15 +544,43 @@
       }));
     }
 
+    function getPeriodBounds(period) {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const toIso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+      if (period === "WEEK") {
+        const day = now.getDay();
+        const diffToMon = day === 0 ? -6 : 1 - day;
+        const mon = new Date(now);
+        mon.setDate(now.getDate() + diffToMon);
+        const sun = new Date(mon);
+        sun.setDate(mon.getDate() + 6);
+        return { start: toIso(mon), end: toIso(sun) };
+      }
+      if (period === "MONTH") {
+        const first = new Date(now.getFullYear(), now.getMonth(), 1);
+        const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        return { start: toIso(first), end: toIso(last) };
+      }
+      return null;
+    }
+
     async function loadBookings() {
       const list = document.getElementById("bookings-list");
       list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
 
       const dateVal = document.getElementById("filter-date").value;
+      const periodVal = document.getElementById("filter-period").value;
       const courtVal = document.getElementById("filter-court").value;
 
       let url = `${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?select=*&order=booking_date.asc,time_slot.asc`;
-      if (dateVal) url += `&booking_date=eq.${dateVal}`;
+      if (dateVal) {
+        url += `&booking_date=eq.${dateVal}`;
+      } else if (periodVal !== "ALL") {
+        const bounds = getPeriodBounds(periodVal);
+        if (bounds) url += `&booking_date=gte.${bounds.start}&booking_date=lte.${bounds.end}`;
+      }
       if (courtVal !== "ALL") url += `&court_name=eq.${encodeURIComponent(courtVal)}`;
 
       const res = await fetch(url, { headers });
@@ -551,14 +588,24 @@
       const rows = Array.isArray(rawData) ? rawData : [];
       currentBookingsData = groupBookings(rows);
 
+      const feeRate = Number(document.getElementById("set-service-charge").value || 0);
       let paidTotal = 0;
       let pendingTotal = 0;
+      let paidHours = 0;
+
       currentBookingsData.forEach(g => {
-        if (g.status === "paid") paidTotal += g.total_amount;
-        else pendingTotal += g.total_amount;
+        if (g.status === "paid") {
+          paidTotal += g.total_amount;
+          paidHours += g.hour_count;
+        } else {
+          pendingTotal += g.total_amount;
+        }
       });
 
+      const serviceChargeTotal = paidHours * feeRate;
+
       document.getElementById("sum-paid").textContent = `₱${Math.round(paidTotal).toLocaleString()}`;
+      document.getElementById("sum-service").textContent = `₱${Math.round(serviceChargeTotal).toLocaleString()}`;
       document.getElementById("sum-pending").textContent = `₱${Math.round(pendingTotal).toLocaleString()}`;
       document.getElementById("sum-hours").textContent = `${rows.length} ${rows.length === 1 ? "hr" : "hrs"}`;
 
@@ -600,17 +647,18 @@
         alert("No bookings available to export for the current filter.");
         return;
       }
-      const headersRow = ["Date", "Court(s)", "Time Slot(s)", "Court-Hours", "Full Name", "Contact No", "Email", "Total Amount (PHP)", "Status", "Payment Ref & Promo"];
+      const feeRate = Number(document.getElementById("set-service-charge").value || 0);
+      const headersRow = ["Date", "Court(s)", "Time Slot(s)", "Court-Hours", "Full Name", "Contact No", "Email", "Service Charge (PHP)", "Total Amount (PHP)", "Status", "Payment Ref & Promo"];
       const csvLines = [headersRow.join(",")];
       currentBookingsData.forEach(g => {
         const clean = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
         csvLines.push([
           clean(g.booking_date), clean(g.courts_label), clean(g.slots_label), g.hour_count,
           clean(g.full_name), clean(g.contact_no), clean(g.email),
-          Math.round(g.total_amount), clean(g.status), clean(g.notes)
+          g.hour_count * feeRate, Math.round(g.total_amount), clean(g.status), clean(g.notes)
         ].join(","));
       });
-      const dateLabel = document.getElementById("filter-date").value || "all-upcoming";
+      const dateLabel = document.getElementById("filter-date").value || document.getElementById("filter-period").value.toLowerCase();
       const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
@@ -783,11 +831,23 @@
       loadBookings();
     };
 
-    document.getElementById("filter-date").onchange = loadBookings;
+    document.getElementById("filter-date").onchange = () => {
+      if (document.getElementById("filter-date").value) {
+        document.getElementById("filter-period").value = "ALL";
+      }
+      loadBookings();
+    };
+    document.getElementById("filter-period").onchange = () => {
+      if (document.getElementById("filter-period").value !== "ALL") {
+        document.getElementById("filter-date").value = "";
+      }
+      loadBookings();
+    };
     document.getElementById("filter-court").onchange = loadBookings;
     document.getElementById("refresh-btn").onclick = loadBookings;
     document.getElementById("show-all-btn").onclick = () => {
       document.getElementById("filter-date").value = "";
+      document.getElementById("filter-period").value = "ALL";
       document.getElementById("filter-court").value = "ALL";
       loadBookings();
     };
