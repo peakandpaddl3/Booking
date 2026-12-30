@@ -235,7 +235,7 @@ function renderSlots() {
 }
 function calculateBookingCost(totalCourtHours) {
   const courtCount = selectedCourts.length;
-  const fee = totalCourtHours > 0 ? Number(CONFIG.serviceCharge || 0) : 0;
+  const fee = totalCourtHours * Number(CONFIG.serviceCharge || 0)
 
   let standardTotal = 0;
   selectedSlots.forEach(label => {
