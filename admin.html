@@ -39,7 +39,7 @@
     <div class="card header">
       <div>
         <h1>Peak & Paddle — Admin</h1>
-        <p style="font-size: 0.85rem; opacity: 0.8;">Manage reservations, rates, GCash QR & promos</p>
+        <p style="font-size: 0.85rem; opacity: 0.8;">Manage reservations, rates, GCash/Bank QR & promos</p>
       </div>
       <a href="index.html" class="btn btn-gray" style="text-decoration: none;">View Booking Page &rarr;</a>
     </div>
@@ -68,7 +68,7 @@
       </div>
 
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
-                       <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Rates & Payment Settings</h2>
+      <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Rates & Payment Settings</h2>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px;">
         <div>
@@ -132,7 +132,6 @@
           <p style="font-size: 0.75rem; color: #6b7280; margin-top: 4px;">Optional: Upload your Bank QR so players can choose between GCash or Bank Transfer.</p>
         </div>
       </div>
-
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
       <h2 style="font-size: 1.1rem; font-weight: 800; margin-bottom: 12px;">Operating Hours & Blocked Time Slots</h2>
 
@@ -150,7 +149,7 @@
         <p style="font-size: 0.78rem; color: #6b7280; margin-bottom: 10px;">Click any time block below to <strong>hide/remove</strong> it from players (red = removed):</p>
         <div id="admin-hours-grid" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
       </div>
-      
+
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
         <h2 style="font-size: 1.1rem; font-weight: 800;">Promo & Bundled Rates</h2>
@@ -191,7 +190,6 @@
 
       <div id="bookings-list"><p style="color:#6b7280; font-size:0.9rem;">Loading bookings...</p></div>
     </div>
-
   </div>
   <script>
     const ADMIN_CONFIG = {
@@ -206,43 +204,12 @@
       Authorization: `Bearer ${ADMIN_CONFIG.supabaseAnonKey}`
     };
 
-    let currentQrData = "gcash-qr.png";
+    let currentQrData = "";
     let currentBankQrData = "";
     let promoBundles = [];
     let timeRates = [];
     let disabledHours = [];
-
-function formatAdminHour(h) {
-  const period = h >= 12 && h < 24 ? "PM" : "AM";
-  const hr = h % 12 === 0 ? 12 : h % 12;
-  return `${hr}:00 ${period}`;
-}
-
-function renderAdminHoursGrid() {
-  const grid = document.getElementById("admin-hours-grid");
-  if (!grid) return;
-  const openH = Number(document.getElementById("set-open-hour").value || 5);
-  const closeH = Number(document.getElementById("set-close-hour").value || 23);
-  grid.innerHTML = "";
-
-  for (let h = openH; h < closeH; h++) {
-    const isRemoved = disabledHours.includes(h);
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.textContent = `${formatAdminHour(h)} - ${formatAdminHour(h + 1)}`;
-    pill.style.cssText = isRemoved
-      ? "padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #fca5a5; background: #fee2e2; color: #991b1b; text-decoration: line-through; cursor: pointer;"
-      : "padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #d1d5db; background: #ffffff; color: #18231c; cursor: pointer;";
-    pill.onclick = () => {
-      disabledHours = isRemoved ? disabledHours.filter(x => x !== h) : [...disabledHours, h];
-      renderAdminHoursGrid();
-    };
-    grid.appendChild(pill);
-  }
-}
-
-document.getElementById("set-open-hour").onchange = renderAdminHoursGrid;
-document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
+    let currentBookingsData = [];
 
     document.getElementById("login-btn").onclick = () => {
       const entered = document.getElementById("pin-input").value.trim();
@@ -259,6 +226,38 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
     document.getElementById("pin-input").addEventListener("keypress", e => {
       if (e.key === "Enter") document.getElementById("login-btn").click();
     });
+
+    function formatAdminHour(h) {
+      const period = h >= 12 && h < 24 ? "PM" : "AM";
+      const hr = h % 12 === 0 ? 12 : h % 12;
+      return `${hr}:00 ${period}`;
+    }
+
+    function renderAdminHoursGrid() {
+      const grid = document.getElementById("admin-hours-grid");
+      if (!grid) return;
+      const openH = Number(document.getElementById("set-open-hour").value || 5);
+      const closeH = Number(document.getElementById("set-close-hour").value || 23);
+      grid.innerHTML = "";
+
+      for (let h = openH; h < closeH; h++) {
+        const isRemoved = disabledHours.includes(h);
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.textContent = `${formatAdminHour(h)} - ${formatAdminHour(h + 1)}`;
+        pill.style.cssText = isRemoved
+          ? "padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #fca5a5; background: #fee2e2; color: #991b1b; text-decoration: line-through; cursor: pointer;"
+          : "padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #d1d5db; background: #ffffff; color: #18231c; cursor: pointer;";
+        pill.onclick = () => {
+          disabledHours = isRemoved ? disabledHours.filter(x => x !== h) : [...disabledHours, h];
+          renderAdminHoursGrid();
+        };
+        grid.appendChild(pill);
+      }
+    }
+
+    document.getElementById("set-open-hour").onchange = renderAdminHoursGrid;
+    document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
 
     function renderTimeRatesEditor() {
       const box = document.getElementById("time-rates-list");
@@ -314,10 +313,10 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
           <label style="font-size: 0.78rem; margin: 0;">₱:
             <input type="number" value="${p.price}" min="1" onchange="promoBundles[${idx}].price = Number(this.value)" style="width: 80px;" />
           </label>
-          <label style="font-size: 0.78rem; margin: 0;" title="24-hr start (leave blank for all day)">From Hr:
+          <label style="font-size: 0.78rem; margin: 0;">From Hr:
             <input type="number" value="${startVal}" min="0" max="23" placeholder="All" onchange="promoBundles[${idx}].startHour = this.value === '' ? '' : Number(this.value)" style="width: 65px;" />
           </label>
-          <label style="font-size: 0.78rem; margin: 0;" title="24-hr end (e.g. 19 = 7 PM)">To Hr:
+          <label style="font-size: 0.78rem; margin: 0;">To Hr:
             <input type="number" value="${endVal}" min="1" max="24" placeholder="All" onchange="promoBundles[${idx}].endHour = this.value === '' ? '' : Number(this.value)" style="width: 65px;" />
           </label>
           <label style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; margin: 0; cursor: pointer;">
@@ -333,6 +332,7 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
       promoBundles.push({ name: "4PM-7PM Soft Opening", hours: 3, price: 500, startHour: 16, endHour: 19, active: true });
       renderPromoEditor();
     };
+
     async function loadBannerSettings() {
       try {
         const res = await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/site_settings?id=eq.1`, { headers });
@@ -346,9 +346,7 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
           updateBannerPreview();
 
           if (s.hourly_rate) document.getElementById("set-rate").value = s.hourly_rate;
-          if (s.service_charge !== undefined && s.service_charge !== null) {
-       document.getElementById("set-service-charge").value = s.service_charge;
-     }
+          if (s.service_charge !== undefined && s.service_charge !== null) document.getElementById("set-service-charge").value = s.service_charge;
           if (s.gcash_number) document.getElementById("set-gcash-num").value = s.gcash_number;
           if (s.gcash_name) document.getElementById("set-gcash-name").value = s.gcash_name;
           if (s.gcash_qr_data) {
@@ -359,10 +357,9 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
           if (s.bank_account_num) document.getElementById("set-bank-num").value = s.bank_account_num;
           if (s.bank_account_name) document.getElementById("set-bank-acc-name").value = s.bank_account_name;
           if (s.bank_qr_data) {
-       currentBankQrData = s.bank_qr_data;
-       document.getElementById("bank-qr-preview").src = currentBankQrData;
-     }
-     
+            currentBankQrData = s.bank_qr_data;
+            document.getElementById("bank-qr-preview").src = currentBankQrData;
+          }
           promoBundles = Array.isArray(s.promo_bundles) ? s.promo_bundles : [];
           renderPromoEditor();
           timeRates = Array.isArray(s.time_rates) ? s.time_rates : [];
@@ -398,9 +395,7 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
       document.getElementById(id).oninput = updateBannerPreview;
     });
 
-    document.getElementById("qr-file-input").onchange = e => {
-      const file = e.target.files[0];
-      if (!file) return;
+    function compressImage(file, callback) {
       const reader = new FileReader();
       reader.onload = ev => {
         const img = new Image();
@@ -416,38 +411,26 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
           const w = img.width * scale;
           const h = img.height * scale;
           ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-          currentQrData = canvas.toDataURL("image/jpeg", 0.85);
-          document.getElementById("qr-preview").src = currentQrData;
+          callback(canvas.toDataURL("image/jpeg", 0.85));
         };
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    document.getElementById("qr-file-input").onchange = e => {
+      if (e.target.files[0]) compressImage(e.target.files[0], data => {
+        currentQrData = data;
+        document.getElementById("qr-preview").src = data;
+      });
     };
+
     document.getElementById("bank-qr-file-input").onchange = e => {
-     const file = e.target.files[0];
-     if (!file) return;
-     const reader = new FileReader();
-     reader.onload = ev => {
-       const img = new Image();
-       img.onload = () => {
-       const canvas = document.createElement("canvas");
-       const size = 350;
-       canvas.width = size;
-       canvas.height = size;
-       const ctx = canvas.getContext("2d");
-       ctx.fillStyle = "#ffffff";
-       ctx.fillRect(0, 0, size, size);
-       const scale = Math.min(size / img.width, size / img.height);
-       const w = img.width * scale;
-       const h = img.height * scale;
-       ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-       currentBankQrData = canvas.toDataURL("image/jpeg", 0.85);
-       document.getElementById("bank-qr-preview").src = currentBankQrData;
-     };
-     img.src = ev.target.result;
-   };
-   reader.readAsDataURL(file);
- };
+      if (e.target.files[0]) compressImage(e.target.files[0], data => {
+        currentBankQrData = data;
+        document.getElementById("bank-qr-preview").src = data;
+      });
+    };
 
     document.getElementById("save-banner-btn").onclick = async () => {
       const btn = document.getElementById("save-banner-btn");
@@ -479,7 +462,6 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
       btn.textContent = "Saved!";
       setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
     };
-        let currentBookingsData = [];
 
     async function loadBookings() {
       const list = document.getElementById("bookings-list");
@@ -543,26 +525,16 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
         alert("No bookings available to export for the current filter.");
         return;
       }
-
       const headersRow = ["ID", "Date", "Court", "Time Slot", "Full Name", "Contact No", "Email", "Amount (PHP)", "Status", "Payment Ref & Promo"];
       const csvLines = [headersRow.join(",")];
-
       currentBookingsData.forEach(b => {
         const clean = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
         csvLines.push([
-          clean(b.id),
-          clean(b.booking_date),
-          clean(b.court_name),
-          clean(b.time_slot),
-          clean(b.full_name),
-          clean(b.contact_no),
-          clean(b.email),
-          Number(b.total_amount || 0),
-          clean(b.status),
-          clean(b.notes)
+          clean(b.id), clean(b.booking_date), clean(b.court_name), clean(b.time_slot),
+          clean(b.full_name), clean(b.contact_no), clean(b.email),
+          Number(b.total_amount || 0), clean(b.status), clean(b.notes)
         ].join(","));
       });
-
       const dateLabel = document.getElementById("filter-date").value || "all-upcoming";
       const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const link = document.createElement("a");
@@ -570,50 +542,6 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
       link.download = `peak-and-paddle-bookings-${dateLabel}.csv`;
       link.click();
     };
-
-    async function loadBookings() {
-      const list = document.getElementById("bookings-list");
-      list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
-
-      const dateVal = document.getElementById("filter-date").value;
-      const courtVal = document.getElementById("filter-court").value;
-
-      let url = `${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?select=*&order=booking_date.asc,time_slot.asc`;
-      if (dateVal) url += `&booking_date=eq.${dateVal}`;
-      if (courtVal !== "ALL") url += `&court_name=eq.${encodeURIComponent(courtVal)}`;
-
-      const res = await fetch(url, { headers });
-      const data = await res.json();
-
-      if (!data.length) {
-        list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">No bookings found for this filter.</p>`;
-        return;
-      }
-
-      list.innerHTML = "";
-      data.forEach(b => {
-        const isPaid = b.status === "paid";
-        const item = document.createElement("div");
-        item.className = "booking-item";
-        item.innerHTML = `
-          <div>
-            <div style="font-weight:700; font-size:1rem; margin-bottom:4px;">
-              ${b.court_name} &bull; ${b.booking_date} &bull; ${b.time_slot}
-              <span class="badge ${isPaid ? "badge-paid" : "badge-pending"}" style="margin-left:6px;">${b.status}</span>
-            </div>
-            <div style="font-size:0.88rem; color:#374151;">
-              <strong>${b.full_name}</strong> (${b.contact_no || "No contact"}) &mdash; ₱${Number(b.total_amount).toLocaleString()}
-            </div>
-            ${b.notes ? `<div style="font-size:0.82rem; color:#6b7280; margin-top:4px;">Notes / Ref: <strong>${b.notes}</strong></div>` : ""}
-          </div>
-          <div class="actions">
-            ${!isPaid ? `<button class="btn btn-green" onclick="markPaid(${b.id})">Mark Paid</button>` : ""}
-            <button class="btn btn-red" onclick="deleteBooking(${b.id})">Cancel / Delete</button>
-          </div>
-        `;
-        list.appendChild(item);
-      });
-    }
 
     async function markPaid(id) {
       await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?id=eq.${id}`, {
