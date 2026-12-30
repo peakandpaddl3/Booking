@@ -17,7 +17,9 @@ const CONFIG = {
   bankAccountName: "Peak and Paddle",
   bankQrImage: "",
   promoBundles: [],
-  timeRates: []
+  timeRates: [],
+  emailWebhookUrl: "https://script.google.com/macros/s/AKfycbxzCqiNFtUzzQRfRBAtOTwbnC_Ip_WWbf07aqVE8vWwV_hZTE6FST0xc1SAfyZDdxUwGA/exec"
+
 };
 
 let selectedCourts = [];
@@ -466,6 +468,24 @@ document.getElementById("confirm-btn").onclick = async () => {
     document.getElementById("modal").classList.add("hidden");
     loadBookedSlots();
     return;
+  }
+  
+  if (CONFIG.emailWebhookUrl && CONFIG.emailWebhookUrl.startsWith("https://")) {
+    fetch(CONFIG.emailWebhookUrl, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({
+        full_name: name,
+        contact_no: contact,
+        email: email,
+        courts_label: [...selectedCourts].sort().join(" & "),
+        booking_date: selectedDateStr,
+        slots_label: selectedSlots.join(", "),
+        total_amount: total.toLocaleString(),
+        notes: notes
+      })
+    }).catch(() => {});
   }
 
   document.getElementById("modal-title").textContent = "Booking Confirmed!";
