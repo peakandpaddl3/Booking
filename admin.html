@@ -318,15 +318,17 @@
           banner_y: Number(document.getElementById("range-y").value),
           banner_height: Number(document.getElementById("range-h").value),
           hourly_rate: Number(document.getElementById("set-rate").value),
+          service_charge: Number(document.getElementById("set-service-charge").value),
           gcash_number: document.getElementById("set-gcash-num").value.trim(),
           gcash_name: document.getElementById("set-gcash-name").value.trim(),
           gcash_qr_data: currentQrData,
           promo_bundles: promoBundles,
           time_rates: timeRates
-          hourly_rate: Number(document.getElementById("set-rate").value),
-          service_charge: Number(document.getElementById("set-service-charge").value),
         })
       });
+      btn.textContent = "Saved!";
+      setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
+    };
       btn.textContent = "Saved!";
       setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
     };
