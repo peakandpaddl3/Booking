@@ -215,9 +215,27 @@
         </select>
         <button type="button" class="btn btn-gray" id="show-all-btn">Show All Upcoming</button>
         <button type="button" class="btn btn-dark" id="refresh-btn">Refresh</button>
+        <button type="button" class="btn btn-green" id="export-csv-btn">Export CSV</button>
       </div>
+
+      <div id="revenue-summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 14px; border: 1px solid #e5e7eb;">
+        <div>
+          <span style="display: block; font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase;">Paid Revenue</span>
+          <strong id="sum-paid" style="font-size: 1.35rem; color: #166534;">₱0</strong>
+        </div>
+        <div>
+          <span style="display: block; font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase;">Pending Verification</span>
+          <strong id="sum-pending" style="font-size: 1.35rem; color: #92400e;">₱0</strong>
+        </div>
+        <div>
+          <span style="display: block; font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase;">Total Court-Hours</span>
+          <strong id="sum-hours" style="font-size: 1.35rem; color: #18231c;">0 hrs</strong>
+        </div>
+      </div>
+
       <div id="bookings-list"><p style="color:#6b7280; font-size:0.9rem;">Loading bookings...</p></div>
     </div>
+
   </div>
   <script>
     const ADMIN_CONFIG = {
@@ -505,7 +523,98 @@ document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
       btn.textContent = "Saved!";
       setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
     };
-    
+        let currentBookingsData = [];
+
+    async function loadBookings() {
+      const list = document.getElementById("bookings-list");
+      list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
+
+      const dateVal = document.getElementById("filter-date").value;
+      const courtVal = document.getElementById("filter-court").value;
+
+      let url = `${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?select=*&order=booking_date.asc,time_slot.asc`;
+      if (dateVal) url += `&booking_date=eq.${dateVal}`;
+      if (courtVal !== "ALL") url += `&court_name=eq.${encodeURIComponent(courtVal)}`;
+
+      const res = await fetch(url, { headers });
+      const data = await res.json();
+      currentBookingsData = Array.isArray(data) ? data : [];
+
+      let paidTotal = 0;
+      let pendingTotal = 0;
+      currentBookingsData.forEach(b => {
+        const amt = Number(b.total_amount || 0);
+        if (b.status === "paid") paidTotal += amt;
+        else pendingTotal += amt;
+      });
+
+      document.getElementById("sum-paid").textContent = `₱${paidTotal.toLocaleString()}`;
+      document.getElementById("sum-pending").textContent = `₱${pendingTotal.toLocaleString()}`;
+      document.getElementById("sum-hours").textContent = `${currentBookingsData.length} ${currentBookingsData.length === 1 ? "hr" : "hrs"}`;
+
+      if (!currentBookingsData.length) {
+        list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">No bookings found for this filter.</p>`;
+        return;
+      }
+
+      list.innerHTML = "";
+      currentBookingsData.forEach(b => {
+        const isPaid = b.status === "paid";
+        const item = document.createElement("div");
+        item.className = "booking-item";
+        item.innerHTML = `
+          <div>
+            <div style="font-weight:700; font-size:1rem; margin-bottom:4px;">
+              ${b.court_name} &bull; ${b.booking_date} &bull; ${b.time_slot}
+              <span class="badge ${isPaid ? "badge-paid" : "badge-pending"}" style="margin-left:6px;">${b.status}</span>
+            </div>
+            <div style="font-size:0.88rem; color:#374151;">
+              <strong>${b.full_name}</strong> (${b.contact_no || "No contact"}) &mdash; ₱${Number(b.total_amount).toLocaleString()}
+            </div>
+            ${b.notes ? `<div style="font-size:0.82rem; color:#6b7280; margin-top:4px;">Notes / Ref: <strong>${b.notes}</strong></div>` : ""}
+          </div>
+          <div class="actions">
+            ${!isPaid ? `<button class="btn btn-green" onclick="markPaid(${b.id})">Mark Paid</button>` : ""}
+            <button class="btn btn-red" onclick="deleteBooking(${b.id})">Cancel / Delete</button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    document.getElementById("export-csv-btn").onclick = () => {
+      if (!currentBookingsData.length) {
+        alert("No bookings available to export for the current filter.");
+        return;
+      }
+
+      const headersRow = ["ID", "Date", "Court", "Time Slot", "Full Name", "Contact No", "Email", "Amount (PHP)", "Status", "Payment Ref & Promo"];
+      const csvLines = [headersRow.join(",")];
+
+      currentBookingsData.forEach(b => {
+        const clean = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
+        csvLines.push([
+          clean(b.id),
+          clean(b.booking_date),
+          clean(b.court_name),
+          clean(b.time_slot),
+          clean(b.full_name),
+          clean(b.contact_no),
+          clean(b.email),
+          Number(b.total_amount || 0),
+          clean(b.status),
+          clean(b.notes)
+        ].join(","));
+      });
+
+      const dateLabel = document.getElementById("filter-date").value || "all-upcoming";
+      const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `peak-and-paddle-bookings-${dateLabel}.csv`;
+      link.click();
+    };
+
     async function loadBookings() {
       const list = document.getElementById("bookings-list");
       list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
