@@ -76,7 +76,7 @@
           <input type="number" id="set-rate" value="300" style="width: 100%;" />
         </div>
         <div>
-          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Service Charge per Booking (₱)</label>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Service Charge per Hour (₱)</label>
           <input type="number" id="set-service-charge" value="5" min="0" style="width: 100%;" />
         </div>
         <div>
@@ -463,6 +463,44 @@
       setTimeout(() => (btn.textContent = "Save All Site Settings"), 1500);
     };
 
+    function groupBookings(rows) {
+      const map = new Map();
+      rows.forEach(b => {
+        const key = `${b.booking_date}|${b.full_name}|${b.contact_no || ""}|${b.notes || ""}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            ids: [b.id],
+            courts: new Set([b.court_name]),
+            slots: new Set([b.time_slot]),
+            booking_date: b.booking_date,
+            full_name: b.full_name,
+            contact_no: b.contact_no,
+            email: b.email,
+            notes: b.notes,
+            total_amount: Number(b.total_amount || 0),
+            hour_count: 1,
+            all_paid: b.status === "paid"
+          });
+        } else {
+          const g = map.get(key);
+          g.ids.push(b.id);
+          g.courts.add(b.court_name);
+          g.slots.add(b.time_slot);
+          g.total_amount += Number(b.total_amount || 0);
+          g.hour_count += 1;
+          if (b.status !== "paid") g.all_paid = false;
+        }
+      });
+
+      return Array.from(map.values()).map(g => ({
+        ...g,
+        total_amount: Math.round(g.total_amount * 100) / 100,
+        courts_label: Array.from(g.courts).sort().join(" & "),
+        slots_label: Array.from(g.slots).join(", "),
+        status: g.all_paid ? "paid" : "pending"
+      }));
+    }
+
     async function loadBookings() {
       const list = document.getElementById("bookings-list");
       list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
@@ -475,20 +513,20 @@
       if (courtVal !== "ALL") url += `&court_name=eq.${encodeURIComponent(courtVal)}`;
 
       const res = await fetch(url, { headers });
-      const data = await res.json();
-      currentBookingsData = Array.isArray(data) ? data : [];
+      const rawData = await res.json();
+      const rows = Array.isArray(rawData) ? rawData : [];
+      currentBookingsData = groupBookings(rows);
 
       let paidTotal = 0;
       let pendingTotal = 0;
-      currentBookingsData.forEach(b => {
-        const amt = Number(b.total_amount || 0);
-        if (b.status === "paid") paidTotal += amt;
-        else pendingTotal += amt;
+      currentBookingsData.forEach(g => {
+        if (g.status === "paid") paidTotal += g.total_amount;
+        else pendingTotal += g.total_amount;
       });
 
-      document.getElementById("sum-paid").textContent = `₱${paidTotal.toLocaleString()}`;
-      document.getElementById("sum-pending").textContent = `₱${pendingTotal.toLocaleString()}`;
-      document.getElementById("sum-hours").textContent = `${currentBookingsData.length} ${currentBookingsData.length === 1 ? "hr" : "hrs"}`;
+      document.getElementById("sum-paid").textContent = `₱${Math.round(paidTotal).toLocaleString()}`;
+      document.getElementById("sum-pending").textContent = `₱${Math.round(pendingTotal).toLocaleString()}`;
+      document.getElementById("sum-hours").textContent = `${rows.length} ${rows.length === 1 ? "hr" : "hrs"}`;
 
       if (!currentBookingsData.length) {
         list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">No bookings found for this filter.</p>`;
@@ -496,24 +534,27 @@
       }
 
       list.innerHTML = "";
-      currentBookingsData.forEach(b => {
-        const isPaid = b.status === "paid";
+      currentBookingsData.forEach((g, idx) => {
+        const isPaid = g.status === "paid";
         const item = document.createElement("div");
         item.className = "booking-item";
         item.innerHTML = `
-          <div>
+          <div style="flex: 1; min-width: 240px;">
             <div style="font-weight:700; font-size:1rem; margin-bottom:4px;">
-              ${b.court_name} &bull; ${b.booking_date} &bull; ${b.time_slot}
-              <span class="badge ${isPaid ? "badge-paid" : "badge-pending"}" style="margin-left:6px;">${b.status}</span>
+              ${g.courts_label} &bull; ${g.booking_date}
+              <span class="badge ${isPaid ? "badge-paid" : "badge-pending"}" style="margin-left:6px;">${g.status}</span>
+            </div>
+            <div style="font-size:0.85rem; color:#4b5563; margin-bottom:4px;">
+              Time: <strong>${g.slots_label}</strong> (${g.hour_count} ${g.hour_count === 1 ? "court-hr" : "court-hrs"})
             </div>
             <div style="font-size:0.88rem; color:#374151;">
-              <strong>${b.full_name}</strong> (${b.contact_no || "No contact"}) &mdash; ₱${Number(b.total_amount).toLocaleString()}
+              <strong>${g.full_name}</strong> (${g.contact_no || "No contact"}) &mdash; <strong>₱${Math.round(g.total_amount).toLocaleString()}</strong>
             </div>
-            ${b.notes ? `<div style="font-size:0.82rem; color:#6b7280; margin-top:4px;">Notes / Ref: <strong>${b.notes}</strong></div>` : ""}
+            ${g.notes ? `<div style="font-size:0.82rem; color:#6b7280; margin-top:4px;">Notes / Ref: <strong>${g.notes}</strong></div>` : ""}
           </div>
           <div class="actions">
-            ${!isPaid ? `<button class="btn btn-green" onclick="markPaid(${b.id})">Mark Paid</button>` : ""}
-            <button class="btn btn-red" onclick="deleteBooking(${b.id})">Cancel / Delete</button>
+            ${!isPaid ? `<button class="btn btn-green" onclick="markPaidGroup(${idx})">Mark Paid</button>` : ""}
+            <button class="btn btn-red" onclick="deleteBookingGroup(${idx})">Cancel / Delete</button>
           </div>
         `;
         list.appendChild(item);
@@ -525,14 +566,14 @@
         alert("No bookings available to export for the current filter.");
         return;
       }
-      const headersRow = ["ID", "Date", "Court", "Time Slot", "Full Name", "Contact No", "Email", "Amount (PHP)", "Status", "Payment Ref & Promo"];
+      const headersRow = ["Date", "Court(s)", "Time Slot(s)", "Court-Hours", "Full Name", "Contact No", "Email", "Total Amount (PHP)", "Status", "Payment Ref & Promo"];
       const csvLines = [headersRow.join(",")];
-      currentBookingsData.forEach(b => {
+      currentBookingsData.forEach(g => {
         const clean = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
         csvLines.push([
-          clean(b.id), clean(b.booking_date), clean(b.court_name), clean(b.time_slot),
-          clean(b.full_name), clean(b.contact_no), clean(b.email),
-          Number(b.total_amount || 0), clean(b.status), clean(b.notes)
+          clean(g.booking_date), clean(g.courts_label), clean(g.slots_label), g.hour_count,
+          clean(g.full_name), clean(g.contact_no), clean(g.email),
+          Math.round(g.total_amount), clean(g.status), clean(g.notes)
         ].join(","));
       });
       const dateLabel = document.getElementById("filter-date").value || "all-upcoming";
@@ -543,8 +584,11 @@
       link.click();
     };
 
-    async function markPaid(id) {
-      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?id=eq.${id}`, {
+    async function markPaidGroup(idx) {
+      const g = currentBookingsData[idx];
+      if (!g) return;
+      const idFilter = `(${g.ids.join(",")})`;
+      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?id=in.${encodeURIComponent(idFilter)}`, {
         method: "PATCH",
         headers,
         body: JSON.stringify({ status: "paid" })
@@ -552,9 +596,12 @@
       loadBookings();
     }
 
-    async function deleteBooking(id) {
-      if (!confirm("Cancel and delete this booking? This will reopen the time slot for players.")) return;
-      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?id=eq.${id}`, {
+    async function deleteBookingGroup(idx) {
+      const g = currentBookingsData[idx];
+      if (!g) return;
+      if (!confirm(`Cancel and delete this entire booking (${g.courts_label} on ${g.booking_date})? This will reopen all ${g.hour_count} time slot(s) for players.`)) return;
+      const idFilter = `(${g.ids.join(",")})`;
+      await fetch(`${ADMIN_CONFIG.supabaseUrl}/rest/v1/bookings?id=in.${encodeURIComponent(idFilter)}`, {
         method: "DELETE",
         headers
       });
