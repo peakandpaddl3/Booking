@@ -195,6 +195,13 @@ function renderSlots() {
     box.appendChild(el);
   }
 }
+function getHourFromSlotLabel(label) {
+  for (let h = CONFIG.openHour; h < CONFIG.closeHour; h++) {
+    if (`${formatHour(h)} - ${formatHour(h + 1)}` === label) return h;
+  }
+  return -1;
+}
+
 function calculateBookingCost(totalCourtHours) {
   const courtCount = selectedCourts.length;
   const fee = totalCourtHours > 0 ? Number(CONFIG.serviceCharge || 0) : 0;
@@ -212,22 +219,43 @@ function calculateBookingCost(totalCourtHours) {
     return { total: standardTotal + fee, appliedNames: [], fee };
   }
 
-  const slotCount = selectedSlots.length;
-  let perCourtRemaining = slotCount;
+  // Track each selected slot's start hour and regular rate per court
+  let unbundledSlots = selectedSlots.map(label => ({
+    hour: getHourFromSlotLabel(label),
+    rate: getRateForSlotLabel(label)
+  }));
+
   let perCourtBundleCost = 0;
   let perCourtApplied = [];
 
   for (const promo of activePromos) {
-    while (perCourtRemaining >= promo.hours) {
+    const hasStart = promo.startHour !== undefined && promo.startHour !== "" && promo.startHour !== null;
+    const hasEnd = promo.endHour !== undefined && promo.endHour !== "" && promo.endHour !== null;
+
+    while (true) {
+      const eligible = unbundledSlots.filter(s =>
+        (!hasStart || s.hour >= Number(promo.startHour)) &&
+        (!hasEnd || s.hour < Number(promo.endHour))
+      );
+
+      if (eligible.length < promo.hours) break;
+
+      // Consume the highest-priced eligible slots first to maximize player savings
+      eligible.sort((a, b) => b.rate - a.rate);
+      const chosen = eligible.slice(0, promo.hours);
+
       perCourtBundleCost += Number(promo.price);
-      perCourtRemaining -= Number(promo.hours);
       perCourtApplied.push(promo.name);
+
+      chosen.forEach(item => {
+        const removeIdx = unbundledSlots.indexOf(item);
+        if (removeIdx > -1) unbundledSlots.splice(removeIdx, 1);
+      });
     }
   }
 
   if (perCourtApplied.length > 0) {
-    const slotRates = selectedSlots.map(label => getRateForSlotLabel(label)).sort((a, b) => a - b);
-    const leftoverCost = slotRates.slice(0, perCourtRemaining).reduce((sum, r) => sum + r, 0);
+    const leftoverCost = unbundledSlots.reduce((sum, s) => sum + s.rate, 0);
     const totalBundleCost = (perCourtBundleCost + leftoverCost) * courtCount;
 
     if (totalBundleCost <= standardTotal) {
