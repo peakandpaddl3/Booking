@@ -67,7 +67,8 @@ async function applyBannerSettings() {
       }
       if (s.hourly_rate) {
         CONFIG.hourlyRate = Number(s.hourly_rate);
-        document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
+        const rateEl = document.getElementById("ui-rate");
+        if (rateEl) rateEl.textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
       }
       if (s.service_charge !== undefined && s.service_charge !== null) {
         CONFIG.serviceCharge = Number(s.service_charge);
@@ -85,18 +86,27 @@ async function applyBannerSettings() {
       if (s.close_hour !== undefined && s.close_hour !== null) CONFIG.closeHour = Number(s.close_hour);
       if (Array.isArray(s.disabled_hours)) CONFIG.disabledHours = s.disabled_hours.map(Number);
 
-      document.getElementById("ui-hours").textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
+      const hoursEl = document.getElementById("ui-hours");
+      if (hoursEl) hoursEl.textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
       renderSlots();
       updateTotal();
     }
-  } catch (e) {}
+  } catch (e) {
+    console.error("Settings load error:", e);
+  }
 }
 
 function init() {
-  document.getElementById("ui-name").textContent = CONFIG.facilityName;
-  document.getElementById("ui-address").textContent = CONFIG.address;
-  document.getElementById("ui-hours").textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
-  document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
+  const nameEl = document.getElementById("ui-name");
+  const addrEl = document.getElementById("ui-address");
+  const hoursEl = document.getElementById("ui-hours");
+  const rateEl = document.getElementById("ui-rate");
+
+  if (nameEl) nameEl.textContent = CONFIG.facilityName;
+  if (addrEl) addrEl.textContent = CONFIG.address;
+  if (hoursEl) hoursEl.textContent = `Open Daily ${formatHour(CONFIG.openHour)} - ${formatHour(CONFIG.closeHour)}`;
+  if (rateEl) rateEl.textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
+
   renderCourts();
   applyBannerSettings();
 }
