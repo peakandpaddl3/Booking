@@ -53,9 +53,16 @@ async function applyBannerSettings() {
       const s = data[0];
       const header = document.getElementById("main-header");
       if (header) {
-        header.style.backgroundSize = `${s.banner_zoom}% auto`;
-        header.style.backgroundPosition = `${s.banner_x}% ${s.banner_y}%`;
-        header.style.height = `${s.banner_height}px`;
+        if (window.innerWidth < 640) {
+          header.style.height = "190px";
+          header.style.backgroundSize = "cover";
+          header.style.backgroundPosition = "center 45%";
+          header.style.padding = "16px 20px";
+        } else {
+          header.style.backgroundSize = `${s.banner_zoom}% auto`;
+          header.style.backgroundPosition = `${s.banner_x}% ${s.banner_y}%`;
+          header.style.height = `${s.banner_height}px`;
+        }
       }
       if (s.hourly_rate) {
         CONFIG.hourlyRate = Number(s.hourly_rate);
