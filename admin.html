@@ -109,6 +109,30 @@
         </div>
       </div>
 
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 12px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Bank Name (e.g., BDO, BPI)</label>
+          <input type="text" id="set-bank-name" value="BDO / InstaPay" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Bank Account Number</label>
+          <input type="text" id="set-bank-num" placeholder="0012 3456 7890" style="width: 100%;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Bank Account Name</label>
+          <input type="text" id="set-bank-acc-name" value="Peak and Paddle" style="width: 100%;" />
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 12px; border: 1px solid #e5e7eb;">
+        <img id="bank-qr-preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Bank QR Preview" style="width: 84px; height: 84px; object-fit: contain; background: #fff; border-radius: 8px; border: 1px solid #d1d5db; padding: 4px;" />
+        <div>
+          <label style="display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 6px;">Upload Bank / InstaPay QR Code</label>
+          <input type="file" id="bank-qr-file-input" accept="image/*" style="font-size: 0.82rem; border: none; padding: 0; background: transparent;" />
+          <p style="font-size: 0.75rem; color: #6b7280; margin-top: 4px;">Optional: Upload your Bank QR so players can choose between GCash or Bank Transfer.</p>
+        </div>
+      </div>
+      
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
         <h2 style="font-size: 1.1rem; font-weight: 800;">Promo & Bundled Rates</h2>
@@ -147,6 +171,7 @@
     };
 
     let currentQrData = "gcash-qr.png";
+    let currentBankQrData = "";
     let promoBundles = [];
     let timeRates = [];
 
@@ -261,6 +286,14 @@
             currentQrData = s.gcash_qr_data;
             document.getElementById("qr-preview").src = currentQrData;
           }
+          if (s.bank_name) document.getElementById("set-bank-name").value = s.bank_name;
+          if (s.bank_account_num) document.getElementById("set-bank-num").value = s.bank_account_num;
+          if (s.bank_account_name) document.getElementById("set-bank-acc-name").value = s.bank_account_name;
+          if (s.bank_qr_data) {
+       currentBankQrData = s.bank_qr_data;
+       document.getElementById("bank-qr-preview").src = currentBankQrData;
+     }
+     
           promoBundles = Array.isArray(s.promo_bundles) ? s.promo_bundles : [];
           renderPromoEditor();
           timeRates = Array.isArray(s.time_rates) ? s.time_rates : [];
@@ -317,6 +350,31 @@
       };
       reader.readAsDataURL(file);
     };
+    document.getElementById("bank-qr-file-input").onchange = e => {
+     const file = e.target.files[0];
+     if (!file) return;
+     const reader = new FileReader();
+     reader.onload = ev => {
+       const img = new Image();
+       img.onload = () => {
+       const canvas = document.createElement("canvas");
+       const size = 350;
+       canvas.width = size;
+       canvas.height = size;
+       const ctx = canvas.getContext("2d");
+       ctx.fillStyle = "#ffffff";
+       ctx.fillRect(0, 0, size, size);
+       const scale = Math.min(size / img.width, size / img.height);
+       const w = img.width * scale;
+       const h = img.height * scale;
+       ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+       currentBankQrData = canvas.toDataURL("image/jpeg", 0.85);
+       document.getElementById("bank-qr-preview").src = currentBankQrData;
+     };
+     img.src = ev.target.result;
+   };
+   reader.readAsDataURL(file);
+ };
 
     document.getElementById("save-banner-btn").onclick = async () => {
       const btn = document.getElementById("save-banner-btn");
