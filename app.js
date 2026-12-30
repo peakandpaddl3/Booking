@@ -25,6 +25,7 @@ let dateOffset = 0;
 let selectedDateStr = "";
 let selectedSlots = [];
 let bookedSlots = [];
+let selectedPayMethod = "GCash";
 
 function formatHour(h) {
   const period = h >= 12 && h < 24 ? "PM" : "AM";
@@ -37,11 +38,16 @@ function getRateForHour(h) {
   return match ? Number(match.rate) : Number(CONFIG.hourlyRate);
 }
 
-function getRateForSlotLabel(label) {
+function getHourFromSlotLabel(label) {
   for (let h = CONFIG.openHour; h < CONFIG.closeHour; h++) {
-    if (`${formatHour(h)} - ${formatHour(h + 1)}` === label) return getRateForHour(h);
+    if (`${formatHour(h)} - ${formatHour(h + 1)}` === label) return h;
   }
-  return Number(CONFIG.hourlyRate);
+  return -1;
+}
+
+function getRateForSlotLabel(label) {
+  const h = getHourFromSlotLabel(label);
+  return h >= 0 ? getRateForHour(h) : Number(CONFIG.hourlyRate);
 }
 
 async function applyBannerSettings() {
@@ -227,13 +233,6 @@ function renderSlots() {
     box.appendChild(el);
   }
 }
-function getHourFromSlotLabel(label) {
-  for (let h = CONFIG.openHour; h < CONFIG.closeHour; h++) {
-    if (`${formatHour(h)} - ${formatHour(h + 1)}` === label) return h;
-  }
-  return -1;
-}
-
 function calculateBookingCost(totalCourtHours) {
   const courtCount = selectedCourts.length;
   const fee = totalCourtHours > 0 ? Number(CONFIG.serviceCharge || 0) : 0;
@@ -251,7 +250,6 @@ function calculateBookingCost(totalCourtHours) {
     return { total: standardTotal + fee, appliedNames: [], fee };
   }
 
-  // Track each selected slot's start hour and regular rate per court
   let unbundledSlots = selectedSlots.map(label => ({
     hour: getHourFromSlotLabel(label),
     rate: getRateForSlotLabel(label)
@@ -272,7 +270,6 @@ function calculateBookingCost(totalCourtHours) {
 
       if (eligible.length < promo.hours) break;
 
-      // Consume the highest-priced eligible slots first to maximize player savings
       eligible.sort((a, b) => b.rate - a.rate);
       const chosen = eligible.slice(0, promo.hours);
 
@@ -323,8 +320,6 @@ function updateTotal() {
 
 document.getElementById("prev-days").onclick = () => { if (dateOffset > 0) { dateOffset--; renderDates(); } };
 document.getElementById("next-days").onclick = () => { dateOffset++; renderDates(); };
-
-let selectedPayMethod = "GCash";
 
 window.switchPaymentTab = function(method) {
   selectedPayMethod = method;
@@ -418,7 +413,7 @@ document.getElementById("close-modal").onclick = () => document.getElementById("
 document.getElementById("confirm-btn").onclick = async () => {
   const gcashRef = document.getElementById("modal-gcash-ref") ? document.getElementById("modal-gcash-ref").value.trim() : "";
   if (!gcashRef) {
-    alert("Please enter your GCash Reference Number before confirming your booking.");
+    alert("Please enter your Reference Number before confirming your booking.");
     return;
   }
 
