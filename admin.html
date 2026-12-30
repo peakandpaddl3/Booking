@@ -79,6 +79,21 @@
           <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Service Charge per Booking (₱)</label>
           <input type="number" id="set-service-charge" value="5" min="0" style="width: 100%;" />
         </div>
+        <div style="margin-bottom: 18px; background: #f9fafb; padding: 14px; border-radius: 12px; border: 1px solid #e5e7eb;">
+        <span style="display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 8px;">Operating Hours & Blocked Time Slots</span>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px;">
+          <div>
+            <label style="display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 4px;">Opening Hour (0–23)</label>
+            <input type="number" id="set-open-hour" value="5" min="0" max="23" style="width: 100%;" />
+          </div>
+          <div>
+            <label style="display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 4px;">Closing Hour (1–24)</label>
+            <input type="number" id="set-close-hour" value="23" min="1" max="24" style="width: 100%;" />
+          </div>
+        </div>
+        <p style="font-size: 0.75rem; color: #6b7280; margin-bottom: 8px;">Click any time block below to <strong>hide/remove</strong> it from players (red = removed):</p>
+        <div id="admin-hours-grid" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+      </div>
         <div>
           <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">GCash Mobile Number</label>
           <input type="text" id="set-gcash-num" value="0917 123 4567" style="width: 100%;" />
@@ -174,6 +189,39 @@
     let currentBankQrData = "";
     let promoBundles = [];
     let timeRates = [];
+    let disabledHours = [];
+
+function formatAdminHour(h) {
+  const period = h >= 12 && h < 24 ? "PM" : "AM";
+  const hr = h % 12 === 0 ? 12 : h % 12;
+  return `${hr}:00 ${period}`;
+}
+
+function renderAdminHoursGrid() {
+  const grid = document.getElementById("admin-hours-grid");
+  if (!grid) return;
+  const openH = Number(document.getElementById("set-open-hour").value || 5);
+  const closeH = Number(document.getElementById("set-close-hour").value || 23);
+  grid.innerHTML = "";
+
+  for (let h = openH; h < closeH; h++) {
+    const isRemoved = disabledHours.includes(h);
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.textContent = `${formatAdminHour(h)} - ${formatAdminHour(h + 1)}`;
+    pill.style.cssText = isRemoved
+      ? "padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #fca5a5; background: #fee2e2; color: #991b1b; text-decoration: line-through; cursor: pointer;"
+      : "padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #d1d5db; background: #ffffff; color: #18231c; cursor: pointer;";
+    pill.onclick = () => {
+      disabledHours = isRemoved ? disabledHours.filter(x => x !== h) : [...disabledHours, h];
+      renderAdminHoursGrid();
+    };
+    grid.appendChild(pill);
+  }
+}
+
+document.getElementById("set-open-hour").onchange = renderAdminHoursGrid;
+document.getElementById("set-close-hour").onchange = renderAdminHoursGrid;
 
     document.getElementById("login-btn").onclick = () => {
       const entered = document.getElementById("pin-input").value.trim();
@@ -298,6 +346,10 @@
           renderPromoEditor();
           timeRates = Array.isArray(s.time_rates) ? s.time_rates : [];
           renderTimeRatesEditor();
+          if (s.open_hour !== undefined && s.open_hour !== null) document.getElementById("set-open-hour").value = s.open_hour;
+          if (s.close_hour !== undefined && s.close_hour !== null) document.getElementById("set-close-hour").value = s.close_hour;
+          disabledHours = Array.isArray(s.disabled_hours) ? s.disabled_hours.map(Number) : [];
+          renderAdminHoursGrid();
         }
       } catch (e) {
         console.error("Could not load settings:", e);
@@ -397,7 +449,10 @@
           bank_account_name: document.getElementById("set-bank-acc-name").value.trim(),
           bank_qr_data: currentBankQrData,
           promo_bundles: promoBundles,
-          time_rates: timeRates
+          time_rates: timeRates,
+          open_hour: Number(document.getElementById("set-open-hour").value),
+          close_hour: Number(document.getElementById("set-close-hour").value),
+          disabled_hours: disabledHours
         })
       });
       btn.textContent = "Saved!";
