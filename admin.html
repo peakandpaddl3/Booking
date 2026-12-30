@@ -76,6 +76,10 @@
           <input type="number" id="set-rate" value="300" style="width: 100%;" />
         </div>
         <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">Service Charge per Booking (₱)</label>
+          <input type="number" id="set-service-charge" value="5" min="0" style="width: 100%;" />
+        </div>
+        <div>
           <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px;">GCash Mobile Number</label>
           <input type="text" id="set-gcash-num" value="0917 123 4567" style="width: 100%;" />
         </div>
@@ -236,6 +240,9 @@
           updateBannerPreview();
 
           if (s.hourly_rate) document.getElementById("set-rate").value = s.hourly_rate;
+          if (s.service_charge !== undefined && s.service_charge !== null) {
+       document.getElementById("set-service-charge").value = s.service_charge;
+     }
           if (s.gcash_number) document.getElementById("set-gcash-num").value = s.gcash_number;
           if (s.gcash_name) document.getElementById("set-gcash-name").value = s.gcash_name;
           if (s.gcash_qr_data) {
@@ -316,6 +323,8 @@
           gcash_qr_data: currentQrData,
           promo_bundles: promoBundles,
           time_rates: timeRates
+          hourly_rate: Number(document.getElementById("set-rate").value),
+          service_charge: Number(document.getElementById("set-service-charge").value),
         })
       });
       btn.textContent = "Saved!";
