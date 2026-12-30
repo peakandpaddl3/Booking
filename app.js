@@ -2,6 +2,7 @@ const CONFIG = {
   facilityName: "Peak and Paddle",
   address: "Sitio Bali-Bali, Brgy. Poblacion, Compostela, Cebu",
   hourlyRate: 300,
+  serviceCharge: 5,
   openHour: 5,
   closeHour: 23,
   courts: ["Court 1", "Court 2"],
@@ -55,6 +56,9 @@ async function applyBannerSettings() {
       if (s.hourly_rate) {
         CONFIG.hourlyRate = Number(s.hourly_rate);
         document.getElementById("ui-rate").textContent = `₱${CONFIG.hourlyRate.toLocaleString()} / hr base`;
+      }
+      if (s.service_charge !== undefined && s.service_charge !== null) {
+        CONFIG.serviceCharge = Number(s.service_charge);
       }
       if (s.gcash_number) CONFIG.gcashNumber = s.gcash_number;
       if (s.gcash_name) CONFIG.gcashName = s.gcash_name;
@@ -193,6 +197,8 @@ function renderSlots() {
 }
 function calculateBookingCost(totalCourtHours) {
   const courtCount = selectedCourts.length;
+  const fee = totalCourtHours > 0 ? Number(CONFIG.serviceCharge || 0) : 0;
+
   let standardTotal = 0;
   selectedSlots.forEach(label => {
     standardTotal += getRateForSlotLabel(label) * courtCount;
@@ -203,7 +209,7 @@ function calculateBookingCost(totalCourtHours) {
     .sort((a, b) => b.hours - a.hours);
 
   if (!activePromos.length || totalCourtHours === 0) {
-    return { total: standardTotal, appliedNames: [] };
+    return { total: standardTotal + fee, appliedNames: [], fee };
   }
 
   const slotCount = selectedSlots.length;
@@ -228,11 +234,11 @@ function calculateBookingCost(totalCourtHours) {
       const displayNames = courtCount > 1
         ? perCourtApplied.map(n => `${n} ×${courtCount}`)
         : perCourtApplied;
-      return { total: totalBundleCost, appliedNames: displayNames };
+      return { total: totalBundleCost + fee, appliedNames: displayNames, fee };
     }
   }
 
-  return { total: standardTotal, appliedNames: [] };
+  return { total: standardTotal + fee, appliedNames: [], fee };
 }
 
 function updateTotal() {
@@ -265,7 +271,7 @@ document.getElementById("review-btn").onclick = () => {
   if (!selectedCourts.length || !selectedSlots.length) return alert("Please select at least one court and time slot.");
   if (!name || !contact || !email) return alert("Please enter your Full Name, Contact Number, and Email Address.");
 
-  const { total, appliedNames } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
+  const { total, appliedNames, fee } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
   const courtsLabel = [...selectedCourts].sort().join(" & ");
 
   document.getElementById("modal-title").textContent = "Review & Pay via GCash";
@@ -278,6 +284,7 @@ document.getElementById("review-btn").onclick = () => {
         <span style="color:#6b7280;">Time</span><strong style="text-align:right;">${selectedSlots.join("<br>")}</strong>
       </div>
       ${appliedNames.length ? `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;"><span style="color:#16a34a;">Promo Applied</span><strong style="color:#16a34a;">${appliedNames.join(" + ")}</strong></div>` : ""}
+      ${fee > 0 ? `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;"><span style="color:#6b7280;">Service Charge</span><strong>₱${fee.toLocaleString()}</strong></div>` : ""}
       <div style="display:flex; justify-content:space-between; padding:8px 0; font-size:1rem;">
         <span style="color:#6b7280;">Amount Due</span><strong>₱${total.toLocaleString()}</strong>
       </div>
