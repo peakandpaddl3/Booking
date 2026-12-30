@@ -208,12 +208,24 @@
         return;
       }
       promoBundles.forEach((p, idx) => {
+        const startVal = p.startHour !== undefined && p.startHour !== "" ? p.startHour : "";
+        const endVal = p.endHour !== undefined && p.endHour !== "" ? p.endHour : "";
         const row = document.createElement("div");
         row.style.cssText = "display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #f9fafb; padding: 10px; border-radius: 10px; border: 1px solid #e5e7eb;";
         row.innerHTML = `
-          <input type="text" value="${p.name}" placeholder="Promo Name" onchange="promoBundles[${idx}].name = this.value" style="flex: 2; min-width: 140px;" />
-          <input type="number" value="${p.hours}" min="2" placeholder="Hours" onchange="promoBundles[${idx}].hours = Number(this.value)" style="width: 75px;" />
-          <input type="number" value="${p.price}" min="1" placeholder="Bundle ₱" onchange="promoBundles[${idx}].price = Number(this.value)" style="width: 95px;" />
+          <input type="text" value="${p.name}" placeholder="Promo Name" onchange="promoBundles[${idx}].name = this.value" style="flex: 2; min-width: 130px;" />
+          <label style="font-size: 0.78rem; margin: 0;">Hrs:
+            <input type="number" value="${p.hours}" min="2" onchange="promoBundles[${idx}].hours = Number(this.value)" style="width: 60px;" />
+          </label>
+          <label style="font-size: 0.78rem; margin: 0;">₱:
+            <input type="number" value="${p.price}" min="1" onchange="promoBundles[${idx}].price = Number(this.value)" style="width: 80px;" />
+          </label>
+          <label style="font-size: 0.78rem; margin: 0;" title="24-hr start (leave blank for all day)">From Hr:
+            <input type="number" value="${startVal}" min="0" max="23" placeholder="All" onchange="promoBundles[${idx}].startHour = this.value === '' ? '' : Number(this.value)" style="width: 65px;" />
+          </label>
+          <label style="font-size: 0.78rem; margin: 0;" title="24-hr end (e.g. 19 = 7 PM)">To Hr:
+            <input type="number" value="${endVal}" min="1" max="24" placeholder="All" onchange="promoBundles[${idx}].endHour = this.value === '' ? '' : Number(this.value)" style="width: 65px;" />
+          </label>
           <label style="display: flex; align-items: center; gap: 4px; font-size: 0.8rem; margin: 0; cursor: pointer;">
             <input type="checkbox" ${p.active ? "checked" : ""} onchange="promoBundles[${idx}].active = this.checked" style="width: auto;" /> Active
           </label>
@@ -224,7 +236,7 @@
     }
 
     document.getElementById("add-promo-btn").onclick = () => {
-      promoBundles.push({ name: "2-Hr Barkada Promo", hours: 2, price: 500, active: true });
+      promoBundles.push({ name: "4PM-7PM Soft Opening", hours: 3, price: 500, startHour: 16, endHour: 19, active: true });
       renderPromoEditor();
     };
     async function loadBannerSettings() {
