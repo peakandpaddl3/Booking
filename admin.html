@@ -173,6 +173,12 @@
           <option value="Court 1">Court 1</option>
           <option value="Court 2">Court 2</option>
         </select>
+          <select id="filter-status">
+          <option value="ALL">All Statuses</option>
+          <option value="pending">Pending Verification</option>
+          <option value="paid">Done Paying (Paid)</option>
+        </select>
+
         <button type="button" class="btn btn-gray" id="show-all-btn">Show All Upcoming</button>
         <button type="button" class="btn btn-dark" id="refresh-btn">Refresh</button>
         <button type="button" class="btn btn-green" id="export-csv-btn">Export CSV</button>
@@ -566,7 +572,7 @@
       return null;
     }
 
-    async function loadBookings() {
+       async function loadBookings() {
       const list = document.getElementById("bookings-list");
       list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">Loading...</p>`;
 
@@ -609,13 +615,19 @@
       document.getElementById("sum-pending").textContent = `₱${Math.round(pendingTotal).toLocaleString()}`;
       document.getElementById("sum-hours").textContent = `${rows.length} ${rows.length === 1 ? "hr" : "hrs"}`;
 
-      if (!currentBookingsData.length) {
+      const statusVal = document.getElementById("filter-status").value;
+      const visibleBookings = statusVal === "ALL"
+        ? currentBookingsData
+        : currentBookingsData.filter(g => g.status === statusVal);
+
+      if (!visibleBookings.length) {
         list.innerHTML = `<p style="color:#6b7280; font-size:0.9rem;">No bookings found for this filter.</p>`;
         return;
       }
 
       list.innerHTML = "";
-      currentBookingsData.forEach((g, idx) => {
+      visibleBookings.forEach(g => {
+        const idx = currentBookingsData.indexOf(g);
         const isPaid = g.status === "paid";
         const item = document.createElement("div");
         item.className = "booking-item";
@@ -843,14 +855,17 @@
       }
       loadBookings();
     };
+        document.getElementById("filter-status").onchange = loadBookings;
     document.getElementById("filter-court").onchange = loadBookings;
     document.getElementById("refresh-btn").onclick = loadBookings;
     document.getElementById("show-all-btn").onclick = () => {
       document.getElementById("filter-date").value = "";
       document.getElementById("filter-period").value = "ALL";
       document.getElementById("filter-court").value = "ALL";
+      document.getElementById("filter-status").value = "ALL";
       loadBookings();
     };
   </script>
 </body>
 </html>
+
