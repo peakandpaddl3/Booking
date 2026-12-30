@@ -11,6 +11,10 @@ const CONFIG = {
   gcashNumber: "0917 123 4567",
   gcashName: "Peak and Paddle",
   gcashQrImage: "gcash-qr.png",
+  bankName: "BDO / InstaPay",
+  bankAccountNum: "",
+  bankAccountName: "Peak and Paddle",
+  bankQrImage: "",
   promoBundles: [],
   timeRates: []
 };
@@ -63,6 +67,10 @@ async function applyBannerSettings() {
       if (s.gcash_number) CONFIG.gcashNumber = s.gcash_number;
       if (s.gcash_name) CONFIG.gcashName = s.gcash_name;
       if (s.gcash_qr_data) CONFIG.gcashQrImage = s.gcash_qr_data;
+      if (s.bank_name) CONFIG.bankName = s.bank_name;
+      if (s.bank_account_num) CONFIG.bankAccountNum = s.bank_account_num;
+      if (s.bank_account_name) CONFIG.bankAccountName = s.bank_account_name;
+      if (s.bank_qr_data) CONFIG.bankQrImage = s.bank_qr_data;
       if (Array.isArray(s.promo_bundles)) CONFIG.promoBundles = s.promo_bundles;
       if (Array.isArray(s.time_rates)) CONFIG.timeRates = s.time_rates;
       renderSlots();
@@ -292,6 +300,38 @@ function updateTotal() {
 document.getElementById("prev-days").onclick = () => { if (dateOffset > 0) { dateOffset--; renderDates(); } };
 document.getElementById("next-days").onclick = () => { dateOffset++; renderDates(); };
 
+let selectedPayMethod = "GCash";
+
+window.switchPaymentTab = function(method) {
+  selectedPayMethod = method;
+  const gcashTab = document.getElementById("tab-gcash");
+  const bankTab = document.getElementById("tab-bank");
+  const gcashPanel = document.getElementById("panel-gcash");
+  const bankPanel = document.getElementById("panel-bank");
+  const refLabel = document.getElementById("ref-input-label");
+  const refInput = document.getElementById("modal-gcash-ref");
+
+  if (method === "GCash") {
+    gcashTab.style.background = "#18231c";
+    gcashTab.style.color = "#ffffff";
+    bankTab.style.background = "#f3f4f6";
+    bankTab.style.color = "#18231c";
+    gcashPanel.style.display = "block";
+    bankPanel.style.display = "none";
+    refLabel.textContent = "GCash Reference No. *";
+    refInput.placeholder = "Enter 13-digit GCash Ref No.";
+  } else {
+    bankTab.style.background = "#18231c";
+    bankTab.style.color = "#ffffff";
+    gcashTab.style.background = "#f3f4f6";
+    gcashTab.style.color = "#18231c";
+    gcashPanel.style.display = "none";
+    bankPanel.style.display = "block";
+    refLabel.textContent = `${CONFIG.bankName || "Bank"} Reference No. *`;
+    refInput.placeholder = "Enter Bank / InstaPay Reference No.";
+  }
+};
+
 document.getElementById("review-btn").onclick = () => {
   const name = document.getElementById("full-name").value.trim();
   const contact = document.getElementById("contact-no").value.trim();
@@ -299,10 +339,12 @@ document.getElementById("review-btn").onclick = () => {
   if (!selectedCourts.length || !selectedSlots.length) return alert("Please select at least one court and time slot.");
   if (!name || !contact || !email) return alert("Please enter your Full Name, Contact Number, and Email Address.");
 
+  selectedPayMethod = "GCash";
   const { total, appliedNames, fee } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
   const courtsLabel = [...selectedCourts].sort().join(" & ");
+  const hasBank = Boolean(CONFIG.bankQrImage || CONFIG.bankAccountNum);
 
-  document.getElementById("modal-title").textContent = "Review & Pay via GCash";
+  document.getElementById("modal-title").textContent = "Review & Complete Payment";
   document.getElementById("modal-body").innerHTML = `
     <div style="font-size:0.88rem; margin-bottom:14px;">
       <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9;">
@@ -318,15 +360,29 @@ document.getElementById("review-btn").onclick = () => {
       </div>
     </div>
 
-    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:14px; padding:14px; text-align:center; margin-bottom:12px;">
+    ${hasBank ? `
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <button type="button" id="tab-gcash" onclick="switchPaymentTab('GCash')" style="padding:8px; border-radius:999px; font-size:0.8rem; font-weight:700; border:none; cursor:pointer; background:#18231c; color:#ffffff;">GCash</button>
+        <button type="button" id="tab-bank" onclick="switchPaymentTab('Bank')" style="padding:8px; border-radius:999px; font-size:0.8rem; font-weight:700; border:none; cursor:pointer; background:#f3f4f6; color:#18231c;">${CONFIG.bankName || "Bank QR"}</button>
+      </div>
+    ` : ""}
+
+    <div id="panel-gcash" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:14px; padding:14px; text-align:center; margin-bottom:12px;">
       <p style="font-size:0.8rem; font-weight:700; color:#1e40af; margin-bottom:6px;">Scan QR or Send via GCash</p>
       <img src="${CONFIG.gcashQrImage}" alt="GCash QR Code" style="width:150px; height:150px; object-fit:contain; margin:0 auto 8px; border-radius:10px; background:#fff; padding:6px;" />
       <p style="font-size:0.85rem; font-weight:700; color:#18231c;">${CONFIG.gcashNumber}</p>
       <p style="font-size:0.78rem; color:#4b5563;">${CONFIG.gcashName}</p>
     </div>
 
+    <div id="panel-bank" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:14px; text-align:center; margin-bottom:12px;">
+      <p style="font-size:0.8rem; font-weight:700; color:#166534; margin-bottom:6px;">Scan QR or Transfer via ${CONFIG.bankName || "Bank"}</p>
+      ${CONFIG.bankQrImage ? `<img src="${CONFIG.bankQrImage}" alt="Bank QR Code" style="width:150px; height:150px; object-fit:contain; margin:0 auto 8px; border-radius:10px; background:#fff; padding:6px;" />` : ""}
+      ${CONFIG.bankAccountNum ? `<p style="font-size:0.85rem; font-weight:700; color:#18231c;">${CONFIG.bankAccountNum}</p>` : ""}
+      <p style="font-size:0.78rem; color:#4b5563;">${CONFIG.bankAccountName}</p>
+    </div>
+
     <div>
-      <label style="display:block; font-size:0.78rem; font-weight:600; color:#374151; margin-bottom:4px;">GCash Reference No. *</label>
+      <label id="ref-input-label" style="display:block; font-size:0.78rem; font-weight:600; color:#374151; margin-bottom:4px;">GCash Reference No. *</label>
       <input id="modal-gcash-ref" type="text" placeholder="Enter 13-digit GCash Ref No." style="width:100%; padding:9px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:0.88rem;" />
     </div>`;
   document.getElementById("modal-actions").classList.remove("hidden");
@@ -350,7 +406,8 @@ document.getElementById("confirm-btn").onclick = async () => {
   const email = document.getElementById("email").value.trim();
   const { total, appliedNames } = calculateBookingCost(selectedCourts.length * selectedSlots.length);
   const promoNote = appliedNames.length ? `Promo: ${appliedNames.join(" + ")}` : "";
-  const notes = [`GCash Ref: ${gcashRef}`, promoNote].filter(Boolean).join(" | ");
+  const payLabel = selectedPayMethod === "Bank" ? `${CONFIG.bankName || "Bank"} Ref` : "GCash Ref";
+  const notes = [`${payLabel}: ${gcashRef}`, promoNote].filter(Boolean).join(" | ");
 
   const totalRows = selectedCourts.length * selectedSlots.length;
   const perSlotAmount = Math.round((total / totalRows) * 100) / 100;
